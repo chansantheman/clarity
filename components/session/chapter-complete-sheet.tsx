@@ -11,6 +11,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
+import { LexiconChip } from '@/components/bible/lexicon-chip';
 import { CounterCard } from '@/components/metrics';
 import { PressableScale } from '@/components/pressable-scale';
 import { TickGauge } from '@/components/session/tick-gauge';
@@ -26,6 +27,7 @@ import {
   timing,
 } from '@/constants/motion';
 import { sessionColors } from '@/constants/session-theme';
+import type { LexiconEntry } from '@/lib/lexicon';
 
 /**
  * "Chapter banked" — the moment a chapter lands.
@@ -102,6 +104,9 @@ export type ChapterCompleteSheetProps = {
   nextLabel: string | null;
   /** Only rendered at 3 or more. */
   mispronouncedCount: number;
+  /** New lexicon finds from THIS sitting. The row is not rendered at all when
+   * empty — there is no "0 discovered" filler, because a zero is not news. */
+  found: readonly LexiconEntry[];
   onDone: () => void;
   onNext: () => void;
   onReviewWords: () => void;
@@ -114,7 +119,18 @@ export type ChapterCompleteSheetProps = {
  * `CounterCard`s, and a `GlassView` under an ancestor whose opacity is animated
  * renders empty on iOS. Same constraint as `IntroReveal fade={false}`.
  */
-function Rise({ order, play, children }: { order: number; play: boolean; children: ReactNode }) {
+function Rise({
+  order,
+  play,
+  grow = true,
+  children,
+}: {
+  order: number;
+  play: boolean;
+  /** False for chips, which size to their content rather than filling a row. */
+  grow?: boolean;
+  children: ReactNode;
+}) {
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -127,7 +143,7 @@ function Rise({ order, play, children }: { order: number; play: boolean; childre
     transform: [{ translateY: (1 - progress.value) * 10 }],
   }));
 
-  return <Animated.View style={[styles.riseSlot, style]}>{children}</Animated.View>;
+  return <Animated.View style={[grow ? styles.riseSlot : null, style]}>{children}</Animated.View>;
 }
 
 export function ChapterCompleteSheet({
@@ -141,6 +157,7 @@ export function ChapterCompleteSheet({
   streak,
   nextLabel,
   mispronouncedCount,
+  found,
   onDone,
   onNext,
   onReviewWords,
@@ -269,6 +286,18 @@ export function ChapterCompleteSheet({
           </Rise>
         </View>
 
+        {/* The haul. Staggered on the same 80ms beat as everything else that
+            enters in this app, and capped: five chips is a row, not a list. */}
+        {found.length > 0 ? (
+          <View style={styles.haul}>
+            {found.slice(0, 5).map((entry, index) => (
+              <Rise key={entry.norm} order={3 + index} play={visible} grow={false}>
+                <LexiconChip entry={entry} />
+              </Rise>
+            ))}
+          </View>
+        ) : null}
+
         {/* One line, no judgement, and absent for the nine chapters in ten that
             do not need it. This is how the engine's real value survives without
             becoming the point. */}
@@ -329,6 +358,7 @@ const styles = StyleSheet.create({
   gaugeUnit: { fontSize: 12, fontFamily: fonts.semibold, marginTop: -1 },
   stateWord: { fontSize: 10, fontFamily: fonts.bold, letterSpacing: 1, marginTop: 5 },
   counters: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 12 },
+  haul: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 12 },
   /** Tighter than the analytics-screen default so three of them plus a gauge and
    * a footer stay inside a sheet rather than becoming a screen. */
   counterCard: { padding: 12, gap: 6, borderRadius: 22 },

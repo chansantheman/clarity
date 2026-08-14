@@ -40,6 +40,9 @@ export type SegmentedControlProps = {
   segments: readonly string[];
   selectedIndex: number;
   onChange: (index: number) => void;
+  /** Drops from the default 15pt for crowded variants. Four segments at 15pt
+   * overflow on a 375pt device — "Places" and "Relics" are the long ones. */
+  labelSize?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -50,6 +53,7 @@ export function SegmentedControl({
   segments,
   selectedIndex,
   onChange,
+  labelSize,
   style,
 }: SegmentedControlProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -90,8 +94,10 @@ export function SegmentedControl({
           }}
           style={styles.segment}>
           <Text
+            numberOfLines={1}
             style={[
               styles.label,
+              labelSize != null && { fontSize: labelSize },
               { color: index === selectedIndex ? theme.activeLabel : theme.label },
             ]}>
             {segment}

@@ -99,6 +99,8 @@ function RootLayout() {
                     with the route), which is what put "bible/[bookId]" above
                     "Genesis" — the screen has to be declared to opt out. */}
                 <Stack.Screen name="bible/[bookId]" options={{ headerShown: false }} />
+                {/* Same reason: the Lexicon draws its own back button and title. */}
+                <Stack.Screen name="lexicon/index" options={{ headerShown: false }} />
                 {/* Keeps its native header: a custom left-placed title and the
                     close button live in the stack toolbar (Stack.Toolbar inside
                     the route). The shared progressive blur lets the form scroll

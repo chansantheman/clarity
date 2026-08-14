@@ -1,5 +1,5 @@
 import { GlassContainer } from 'expo-glass-effect';
-import { BadgeCheck, Clock, Flame, Mic, Star, TrendingUp } from 'lucide-react-native';
+import { BadgeCheck, BookOpen, Clock, Flame, Gem, Mic, Star, TrendingUp } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -15,6 +15,9 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { IntroReveal } from '@/components/splash';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
+import { useTranslation } from '@/hooks/use-app-settings';
+import { useBibleRollup } from '@/hooks/use-bible-progress';
+import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useSessionRecords, useWords } from '@/hooks/use-session-history';
 import type { SessionMode } from '@/types/history';
@@ -50,6 +53,8 @@ export default function AnalyticsScreen() {
 
   const [range, setRange] = useState(0);
   const records = useSessionRecords();
+  const lexicon = useLexiconSummary();
+  const rollup = useBibleRollup(useTranslation());
   const now = useNow();
 
   // All time spans from the first session to today; the other ranges are fixed.
@@ -236,6 +241,23 @@ export default function AnalyticsScreen() {
               label="Words mastered"
               value={mastered}
               unit={mastered === 1 ? 'word' : 'words'}
+            />
+          </View>
+          <View style={styles.counterRow}>
+            {/* All-time by nature, like "Words mastered": a lexicon entry is
+                found or it isn't, and finding one is not something a week can
+                take back. No window delta. */}
+            <CounterCard
+              icon={Gem}
+              label="Lexicon"
+              value={lexicon.found}
+              unit="found"
+            />
+            <CounterCard
+              icon={BookOpen}
+              label="Chapters"
+              value={rollup.overall.chaptersComplete}
+              unit="read"
             />
           </View>
         </GlassContainer>

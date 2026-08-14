@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BibleControls } from '@/components/session/bible-controls';
 import { ChapterCompleteSheet } from '@/components/session/chapter-complete-sheet';
+import { DiscoveryChip } from '@/components/session/discovery-chip';
 import { ReadingSession, type WriteResult } from '@/components/session/reading-session';
 import { VerseReference } from '@/components/session/verse-reference';
 import { palette } from '@/constants/colors';
@@ -16,6 +17,7 @@ import { getChapter as fetchChapter, type VerseRow } from '@/lib/bible/queries';
 import { bibleProgressStore } from '@/services/bible-progress';
 import { BibleDatabaseUnavailableError } from '@/services/bible-db';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { useChapterDiscovery } from '@/hooks/use-chapter-discovery';
 import { useBibleRollup } from '@/hooks/use-bible-progress';
 import { useDerivedStats } from '@/hooks/use-session-history';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
@@ -82,6 +84,10 @@ export default function BibleChapterScreen() {
     return buildChapterPassage(ref, source, { fromVerse });
   }, [fromVerse, ref, rows]);
 
+  // Lexicon discovery rides the SAME frontier callback that banks verses, so a
+  // word can only be found by the recognizer actually reaching it.
+  const discovery = useChapterDiscovery(ref, chapter);
+
   const next = ref ? nextChapter(ref) : null;
   const nextLabel = next ? `${bookById(next.book)?.abbr ?? bookById(next.book)?.name ?? ''} ${next.chapter}` : 'Results';
   const bankedVerseIndex = useRef(-1);
@@ -95,6 +101,7 @@ export default function BibleChapterScreen() {
   }, [rawRef, fromVerse]);
 
   const bankAtIndex = useCallback((wordIndex: number) => {
+    discovery.onFrontier(wordIndex);
     if (!chapter || !ref || chapter.verses.length === 0) return;
 
     const verses = chapter.verses;
@@ -121,7 +128,7 @@ export default function BibleChapterScreen() {
       finalVerseEntered.current = true;
     }
     if (currentVerse) bibleProgressStore.markFurthest(ref, currentVerse.verse);
-  }, [chapter, ref]);
+  }, [chapter, discovery, ref]);
 
   const onFinished = useCallback((result: SessionResult, endedReason: SessionEndedReason, written: WriteResult) => {
     if (!ref || !chapter) return;
@@ -135,6 +142,10 @@ export default function BibleChapterScreen() {
       && progress
       && isChapterComplete(progress, rows?.length ?? chapter.verses.length),
     );
+    // The frontier never moves past the last word, so the chapter's final word
+    // would otherwise be permanently undiscoverable.
+    discovery.onChapterEnd(chapter.verses[chapter.verses.length - 1].wordEnd - 1);
+
     if (endedReason === 'completed' && complete) {
       setCompleted(true);
       setSheetDismissed(false);
@@ -148,7 +159,7 @@ export default function BibleChapterScreen() {
       router.push('/session/results');
     }
     void written;
-  }, [chapter, ref, rows]);
+  }, [chapter, discovery, ref, rows]);
 
   const onDone = useCallback(() => {
     // Home, not the book browser: "Recently spoken" now leads with the chapter
@@ -206,6 +217,7 @@ export default function BibleChapterScreen() {
           />
         )}
       />
+      <DiscoveryChip entry={discovery.current} />
       {summary != null && ref ? (
         <ChapterCompleteSheet
           visible={completed && !sheetDismissed}
@@ -218,6 +230,7 @@ export default function BibleChapterScreen() {
           streak={stats.streak}
           nextLabel={next ? formatChapterRef(next) : null}
           mispronouncedCount={summary.mispronounced}
+          found={discovery.found}
           onDone={onDone}
           onNext={onContinue}
           onReviewWords={() => router.push('/session/results')}

@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChapterHistoryRow } from '@/components/bible/chapter-history-row';
+import { LexiconCard } from '@/components/bible/lexicon-card';
 import { ScriptureProgressCard } from '@/components/bible/scripture-progress-card';
 import { DailyGoalCard } from '@/components/daily-goal-card';
 import { EmptyStateCard } from '@/components/empty-state-card';
@@ -23,11 +24,13 @@ import { fonts } from '@/constants/fonts';
 import { sessionColors } from '@/constants/session-theme';
 import { useAppSettings, useDailyGoal } from '@/hooks/use-app-settings';
 import { useBibleRollup } from '@/hooks/use-bible-progress';
+import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useSessionRecords, useDerivedStats, useWords } from '@/hooks/use-session-history';
 import { useNow } from '@/hooks/use-now';
 import { useSpeakingSummary } from '@/hooks/use-speaking-summary';
 import { TOTAL_CHAPTERS } from '@/lib/bible/canon';
+import { LEXICON_TOTALS } from '@/lib/lexicon';
 import { formatChapterRef, formatRef, type BibleRef } from '@/lib/bible/ref';
 import { recentChapters, scriptureCompletions, testamentProgress } from '@/lib/bible/rollup';
 import { upNext, type UpNextItem } from '@/lib/bible/up-next';
@@ -89,6 +92,7 @@ export default function HomeScreen() {
   // The same rolling-7-day figures Analytics leads with, so the two tabs can
   // never disagree about this week.
   const summary = useSpeakingSummary();
+  const lexicon = useLexiconSummary();
   const percent = Math.round(stats.todayProgress * 100);
 
   // --- Up next ---------------------------------------------------------------
@@ -275,15 +279,33 @@ export default function HomeScreen() {
         )}
       </IntroReveal>
 
+      <IntroReveal order={10}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>The Lexicon</Text>
+        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
+          {lexicon.found > 0
+            ? 'Words you found by saying them out loud'
+            : `${LEXICON_TOTALS.singular.toLocaleString()} of these words appear exactly once in the whole Bible`}
+        </Text>
+      </IntroReveal>
+      <IntroReveal order={11} fade={false} style={styles.sectionCard}>
+        <LexiconCard
+          found={lexicon.found}
+          total={lexicon.total}
+          bySuit={lexicon.bySuit}
+          latest={lexicon.latest}
+          onOpen={() => router.push('/lexicon')}
+        />
+      </IntroReveal>
+
       {toMaster.length > 0 && (
         <>
-          <IntroReveal order={10}>
+          <IntroReveal order={12}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Hard to say</Text>
             <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
               Names and words that keep tripping you
             </Text>
           </IntroReveal>
-          <IntroReveal order={11} fade={false} style={styles.sectionCard}>
+          <IntroReveal order={13} fade={false} style={styles.sectionCard}>
             <WordsToMaster words={toMaster} onPracticeAll={() => router.push('/practice')} />
           </IntroReveal>
         </>

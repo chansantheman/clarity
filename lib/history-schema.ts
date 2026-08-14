@@ -31,6 +31,8 @@ export const KEY = {
   meta: 'meta/',
   /** Per-chapter verse coverage: bc/<CODE>/<bbb>/<ccc>. */
   bibleChapter: 'bc/',
+  /** One lexicon discovery per key: lx/<normalized word>. */
+  lexicon: 'lx/',
 } as const;
 
 export const META_KEY = {

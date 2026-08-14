@@ -27,6 +27,10 @@ type Props = {
   gapLength?: number;
   /** Loop duration in ms. Lower = faster dash travel. */
   animationSpeed?: number;
+  /** False draws the dashes without marching them. Required anywhere many of
+   * these render at once — each animated instance is an infinite UI-thread
+   * loop. */
+  animated?: boolean;
   borderRadius?: number;
   strokeColor?: string;
   direction?: 'clockwise' | 'counterclockwise';
@@ -39,6 +43,7 @@ export function AnimatedDashedBorder({
   dashLength = 6,
   gapLength = 6,
   animationSpeed = 1500,
+  animated = true,
   borderRadius = 26,
   strokeColor = '#fff',
   direction = 'clockwise',
@@ -69,6 +74,13 @@ export function AnimatedDashedBorder({
 
   useMemo(() => {
     if (!cycle) return;
+    // A static border still draws the dashes; it just does not march them. The
+    // Lexicon grid renders hundreds of these, and hundreds of infinite UI-thread
+    // loops is not a border, it is a heater.
+    if (!animated) {
+      phase.set(0);
+      return;
+    }
     // Clockwise travel reads as a negative offset shift on this path.
     const target = direction === 'clockwise' ? -cycle : cycle;
     phase.set(0);
@@ -84,7 +96,7 @@ export function AnimatedDashedBorder({
         REDUCE,
       ),
     );
-  }, [cycle, animationSpeed, direction, phase]);
+  }, [animated, cycle, animationSpeed, direction, phase]);
 
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: phase.get(),
