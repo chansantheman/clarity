@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BibleControls } from '@/components/session/bible-controls';
 import { ChapterCompleteSheet } from '@/components/session/chapter-complete-sheet';
 import { DiscoveryChip } from '@/components/session/discovery-chip';
+import { rarityColor } from '@/components/bible/lexicon-chip';
+import type { WordAccent } from '@/components/session/teleprompter';
 import { ReadingSession, type WriteResult } from '@/components/session/reading-session';
 import { VerseReference } from '@/components/session/verse-reference';
 import { palette } from '@/constants/colors';
@@ -13,6 +15,7 @@ import { BOOKS, bookById } from '@/lib/bible/canon';
 import { buildChapterPassage, verseBankThreshold, verseIndexAt, type ChapterPassage } from '@/lib/bible/chapter-passage';
 import { isChapterComplete, isVerseRead, versesRead } from '@/lib/bible/progress-schema';
 import { formatChapterRef, formatRef, type BibleRef, parseRef } from '@/lib/bible/ref';
+import { rarityOf } from '@/lib/lexicon';
 import { getChapter as fetchChapter, type VerseRow } from '@/lib/bible/queries';
 import { bibleProgressStore } from '@/services/bible-progress';
 import { BibleDatabaseUnavailableError } from '@/services/bible-db';
@@ -87,6 +90,25 @@ export default function BibleChapterScreen() {
   // Lexicon discovery rides the SAME frontier callback that banks verses, so a
   // word can only be found by the recognizer actually reaching it.
   const discovery = useChapterDiscovery(ref, chapter);
+
+  /**
+   * Which words the text itself marks.
+   *
+   * Only Rare and Singular. Common and Uncommon entries are real finds but not
+   * special enough to interrupt a page — and in a genealogy like Genesis 10,
+   * colouring every entry would leave almost nothing uncoloured, which is no
+   * emphasis at all.
+   */
+  const wordAccents = useMemo(() => {
+    const map = new Map<number, WordAccent>();
+    for (const [index, entry] of discovery.hits) {
+      const rarity = rarityOf(entry.occurrences);
+      if (rarity === 'rare' || rarity === 'singular') {
+        map.set(index, { color: rarityColor(rarity, scheme) });
+      }
+    }
+    return map;
+  }, [discovery.hits, scheme]);
 
   const next = ref ? nextChapter(ref) : null;
   const nextLabel = next ? `${bookById(next.book)?.abbr ?? bookById(next.book)?.name ?? ''} ${next.chapter}` : 'Results';
@@ -192,6 +214,8 @@ export default function BibleChapterScreen() {
         onFinished={onFinished}
         onContinue={onContinue}
         onWordIndex={bankAtIndex}
+        wordAccents={wordAccents}
+        flareIndex={discovery.flareIndex}
         renderTopBarChild={(session) => {
           const index = Math.max(0, Math.min(session.currentWordIndex, chapter.verses.length ? chapter.verses[chapter.verses.length - 1].wordEnd - 1 : 0));
           const verseIndex = verseIndexAt(chapter, index);

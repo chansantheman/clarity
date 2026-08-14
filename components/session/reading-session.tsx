@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { SessionTopBar } from '@/components/session/session-top-bar';
-import { Teleprompter, type TeleprompterColors } from '@/components/session/teleprompter';
+import { Teleprompter, type TeleprompterColors, type WordAccent } from '@/components/session/teleprompter';
 import { palette } from '@/constants/colors';
 import { sessionColors, TELEPROMPTER_TEXT_SIZES } from '@/constants/session-theme';
 import { useAppSettings } from '@/hooks/use-app-settings';
@@ -46,6 +46,10 @@ export type ReadingSessionProps = {
   /** Bible sessions hold the completed state for the next-chapter affordance. */
   navigateToResults?: boolean;
   onContinue?: () => void;
+  /** Words worth marking in the text itself — scripture only. */
+  wordAccents?: ReadonlyMap<number, WordAccent>;
+  /** The word that just earned something; it ignites once. */
+  flareIndex?: number | null;
 };
 
 export function ReadingSession({
@@ -57,6 +61,8 @@ export function ReadingSession({
   onWordIndex,
   navigateToResults = true,
   onContinue,
+  wordAccents,
+  flareIndex,
 }: ReadingSessionProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = sessionColors[scheme];
@@ -252,6 +258,8 @@ export function ReadingSession({
         wordProgress={session.currentWordFraction}
         fontSize={fontSize}
         colors={teleColors}
+        accents={wordAccents}
+        flareIndex={flareIndex}
         topInset={contentTop}
         bottomInset={windowHeight * 0.55}
       />

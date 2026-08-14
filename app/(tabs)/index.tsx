@@ -261,6 +261,7 @@ export default function HomeScreen() {
           oldPercent={testaments.old.percent}
           newPercent={testaments.new.percent}
           weekDelta={chapterDelta}
+          books={rollup.byBook}
         />
       </IntroReveal>
       <IntroReveal order={9} fade={false} style={styles.sectionCard}>

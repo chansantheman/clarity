@@ -11,6 +11,10 @@ import { discoveryStore } from '@/services/lexicon';
  * strobes. */
 const DRAIN_MS = 2_400;
 
+/** How long the flare state stays set. Comfortably longer than the animation
+ * itself, so the word is never left mid-ignition. */
+const FLARE_MS = 900;
+
 /**
  * The discovery mechanic.
  *
@@ -46,6 +50,11 @@ export type ChapterDiscovery = {
   onFrontier: (wordIndex: number) => void;
   /** Call when the chapter finishes, so its final word can still be found. */
   onChapterEnd: (finalWordIndex: number) => void;
+  /** Word index → entry for this chapter, so the teleprompter can colour them. */
+  hits: ReadonlyMap<number, LexiconEntry>;
+  /** The word index that was just banked, for the teleprompter's flare. Clears
+   * itself so the same word cannot re-ignite on an unrelated re-render. */
+  flareIndex: number | null;
   /** The chip currently on screen, or null. */
   current: LexiconEntry | null;
   /** Everything found in THIS sitting, oldest first — the completion sheet's
@@ -67,6 +76,7 @@ export function useChapterDiscovery(
   const [queue, setQueue] = useState<LexiconEntry[]>([]);
   const [current, setCurrent] = useState<LexiconEntry | null>(null);
   const [found, setFound] = useState<LexiconEntry[]>([]);
+  const [flareIndex, setFlareIndex] = useState<number | null>(null);
 
   // A new chapter is a clean slate; the frontier restarts from the top.
   useEffect(() => {
@@ -74,6 +84,7 @@ export function useChapterDiscovery(
     setQueue([]);
     setCurrent(null);
     setFound([]);
+    setFlareIndex(null);
   }, [chapter]);
 
   const bank = useCallback(
@@ -88,6 +99,7 @@ export function useChapterDiscovery(
       if (discoveryStore.discover(entry.norm, { book: ref.book, chapter: ref.chapter, verse })) {
         setQueue((q) => [...q, entry]);
         setFound((f) => [...f, entry]);
+        setFlareIndex(wordIndex);
       }
     },
     [chapter, hits, ref],
@@ -124,5 +136,11 @@ export function useChapterDiscovery(
     return () => clearTimeout(timer);
   }, [current]);
 
-  return { onFrontier, onChapterEnd, current, found };
+  useEffect(() => {
+    if (flareIndex == null) return;
+    const timer = setTimeout(() => setFlareIndex(null), FLARE_MS);
+    return () => clearTimeout(timer);
+  }, [flareIndex]);
+
+  return { onFrontier, onChapterEnd, hits, flareIndex, current, found };
 }

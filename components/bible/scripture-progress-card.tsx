@@ -1,9 +1,17 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import * as Haptics from 'expo-haptics';
+import { ChevronDown } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import Animated, { useAnimatedStyle, useDerivedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { DeltaLabel, TickBar } from '@/components/metrics';
+import { PressableScale } from '@/components/pressable-scale';
+import { BIBLE_DIVISIONS } from '@/constants/bible-art';
 import { fonts } from '@/constants/fonts';
 import { metricColors, type MetricColors } from '@/constants/metrics';
+import { spring, timing } from '@/constants/motion';
+import type { BookRollup } from '@/lib/bible/rollup';
 
 /** Matches `ProgressCard`'s hero meter so the two cards under "Your progress"
  * read as a pair rather than two designs. */
@@ -26,7 +34,47 @@ export type ScriptureProgressCardProps = {
   newPercent: number;
   /** Chapters spoken this week vs last. Null when there's no prior week. */
   weekDelta?: number | null;
+  /** Per-book rollups, for the breakdown that opens on tap. */
+  books: readonly BookRollup[];
 };
+
+/** One line of the breakdown: a name, a fraction, and a meter. */
+function BreakdownRow({
+  label,
+  complete,
+  total,
+  theme,
+  emphasis,
+}: {
+  label: string;
+  complete: number;
+  total: number;
+  theme: MetricColors;
+  emphasis?: boolean;
+}) {
+  return (
+    <View style={styles.breakdownRow}>
+      <Text
+        style={[
+          styles.breakdownLabel,
+          { color: emphasis ? theme.ink : theme.label, fontFamily: emphasis ? fonts.semibold : fonts.medium },
+        ]}
+        numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={[styles.breakdownCount, { color: theme.unit }]}>
+        {complete}/{total}
+      </Text>
+      <TickBar
+        fill={total === 0 ? 0 : complete / total}
+        tickCount={12}
+        height={8}
+        tickWidth={3}
+        style={styles.breakdownMeter}
+      />
+    </View>
+  );
+}
 
 function Stat({ value, unit, label, theme }: { value: string; unit: string; label: string; theme: MetricColors }) {
   return (
@@ -69,6 +117,7 @@ export function ScriptureProgressCard({
   oldPercent,
   newPercent,
   weekDelta,
+  books,
 }: ScriptureProgressCardProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = metricColors[scheme];
@@ -77,6 +126,40 @@ export function ScriptureProgressCard({
 
   const fraction = totalChapters === 0 ? 0 : chaptersComplete / totalChapters;
   const hours = minutes >= 60 ? Math.round(minutes / 60) : null;
+
+  const [expanded, setExpanded] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
+  const open = useDerivedValue(() => withSpring(expanded ? 1 : 0, spring.exact), [expanded]);
+
+  // Height, not opacity: the breakdown sits under a glass hero, and animated
+  // opacity on an ancestor renders glass empty on iOS.
+  const drawerStyle = useAnimatedStyle(() => ({ height: open.value * contentHeight }));
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${open.value * 180}deg` }],
+  }));
+
+  const testaments = [
+    { label: 'Old Testament', books: books.filter((b) => b.book.testament === 'old') },
+    { label: 'New Testament', books: books.filter((b) => b.book.testament === 'new') },
+  ].map(({ label, books: list }) => ({
+    label,
+    complete: list.reduce((sum, b) => sum + b.chaptersComplete, 0),
+    total: list.reduce((sum, b) => sum + b.book.chapters, 0),
+  }));
+
+  const divisions = BIBLE_DIVISIONS.map((division) => {
+    const list = books.filter((b) => b.book.id >= division.start && b.book.id <= division.end);
+    return {
+      label: division.title,
+      complete: list.reduce((sum, b) => sum + b.chaptersComplete, 0),
+      total: list.reduce((sum, b) => sum + b.book.chapters, 0),
+    };
+  });
+
+  const toggle = () => {
+    Haptics.selectionAsync();
+    setExpanded((value) => !value);
+  };
 
   const heroBody = (
     <>
@@ -107,9 +190,14 @@ export function ScriptureProgressCard({
       </View>
       <TickBar fill={fraction} tickCount={TICK_COUNT} height={20} />
       <View style={styles.metaRow}>
-        <Text style={[styles.metaLabel, { color: theme.label }]}>
-          {`OT ${formatPercent(oldPercent)} · NT ${formatPercent(newPercent)}`}
-        </Text>
+        <View style={styles.metaLeft}>
+          <Text style={[styles.metaLabel, { color: theme.label }]}>
+            {`OT ${formatPercent(oldPercent)} · NT ${formatPercent(newPercent)}`}
+          </Text>
+          <Animated.View style={chevronStyle}>
+            <ChevronDown size={15} color={theme.label} strokeWidth={2.2} />
+          </Animated.View>
+        </View>
         {weekDelta != null && weekDelta !== 0 && (
           <DeltaLabel delta={weekDelta} suffix="this week" />
         )}
@@ -119,13 +207,38 @@ export function ScriptureProgressCard({
 
   return (
     <View>
-      {hasGlass ? (
-        <GlassView glassEffectStyle="regular" style={[styles.hero, { backgroundColor: theme.glassTint }]}>
-          {heroBody}
-        </GlassView>
-      ) : (
-        <View style={[styles.hero, { backgroundColor: theme.solidFallback }]}>{heroBody}</View>
-      )}
+      <PressableScale
+        onPress={toggle}
+        active={!hasGlass}
+        accessibilityRole="button"
+        accessibilityLabel={expanded ? 'Hide the breakdown' : 'Show the breakdown by testament'}>
+        {hasGlass ? (
+          <GlassView
+            glassEffectStyle="regular"
+            isInteractive
+            style={[styles.hero, { backgroundColor: theme.glassTint }]}>
+            {heroBody}
+          </GlassView>
+        ) : (
+          <View style={[styles.hero, { backgroundColor: theme.solidFallback }]}>{heroBody}</View>
+        )}
+      </PressableScale>
+
+      <Animated.View style={[styles.drawer, drawerStyle]}>
+        {/* Rendered even when closed so its height can be measured; the drawer
+            above clips it to zero. Twelve rows is nothing to keep mounted. */}
+        <View
+          style={styles.breakdown}
+          onLayout={(event) => setContentHeight(event.nativeEvent.layout.height)}>
+          {testaments.map((row) => (
+            <BreakdownRow key={row.label} {...row} theme={theme} emphasis />
+          ))}
+          <View style={[styles.breakdownDivider, { backgroundColor: chrome.divider }]} />
+          {divisions.map((row) => (
+            <BreakdownRow key={row.label} {...row} theme={theme} />
+          ))}
+        </View>
+      </Animated.View>
 
       <View style={styles.momentum}>
         <Stat
@@ -174,7 +287,17 @@ const styles = StyleSheet.create({
   },
   badgeLabel: { fontSize: 12, fontFamily: fonts.bold, letterSpacing: 0.5 },
   metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  metaLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   metaLabel: { fontSize: 13, fontFamily: fonts.medium },
+  /** Static, not animated: `overflow` is not an animatable property and putting
+   * it in the animated style is how you get a console warning per frame. */
+  drawer: { overflow: 'hidden' },
+  breakdown: { paddingTop: 14, gap: 10 },
+  breakdownRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  breakdownLabel: { flex: 1, fontSize: 14, letterSpacing: -0.1 },
+  breakdownCount: { fontSize: 13, fontFamily: fonts.medium, minWidth: 58, textAlign: 'right' },
+  breakdownMeter: { width: 64 },
+  breakdownDivider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
   momentum: { flexDirection: 'row', alignItems: 'center', marginTop: 16, paddingVertical: 2 },
   stat: { flex: 1, alignItems: 'center', gap: 3 },
   statTop: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
