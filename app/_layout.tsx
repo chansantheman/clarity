@@ -12,6 +12,7 @@ import { ProgressiveBlur } from '@/components/glass-tabs';
 import { IntroRevealProvider, SplashOverlay } from '@/components/splash';
 import { palette } from '@/constants/colors';
 import { fontAssets, fonts } from '@/constants/fonts';
+import { useBadgeBackfill } from '@/hooks/use-badge-backfill';
 import { AppReadyProvider } from '@/hooks/use-mark-interactive';
 
 /**
@@ -77,6 +78,10 @@ function RootLayout() {
   const [revealed, setRevealed] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
 
+  // Badges already satisfied by existing history are acknowledged silently, once.
+  // Here rather than on a screen, so it happens no matter where the app opens.
+  useBadgeBackfill();
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       {/* Observe's TTI is reported by each screen, but only once the splash
@@ -101,6 +106,9 @@ function RootLayout() {
                 <Stack.Screen name="bible/[bookId]" options={{ headerShown: false }} />
                 {/* Same reason: the Lexicon draws its own back button and title. */}
                 <Stack.Screen name="lexicon/index" options={{ headerShown: false }} />
+                {/* And the badge collection, which is the same shape as the
+                    Lexicon: its own back chevron and title inside the list. */}
+                <Stack.Screen name="badges/index" options={{ headerShown: false }} />
                 {/* Keeps its native header: a custom left-placed title and the
                     close button live in the stack toolbar (Stack.Toolbar inside
                     the route). The shared progressive blur lets the form scroll

@@ -6,6 +6,7 @@ import {
   Check,
   Highlighter,
   Languages,
+  Medal,
   Minus,
   Plus,
   Target,
@@ -301,6 +302,26 @@ export default function SettingsScreen() {
         <Text style={[styles.footnote, styles.looseFootnote, { color: theme.caption }]}>
           Each translation keeps its own progress. Switching back brings yours with it.
         </Text>
+
+        <SectionTitle>BADGES</SectionTitle>
+        <Card>
+          <Row
+            first
+            icon={Medal}
+            title="Preview all badges"
+            caption="Shows every badge as earned in the grid, so you can look at the art. Doesn't touch your real progress or ceremonies."
+            trailing={
+              <Switch
+                value={settings.previewAllBadges}
+                onValueChange={(value) => {
+                  Haptics.selectionAsync();
+                  update({ previewAllBadges: value });
+                }}
+                trackColor={{ true: session.accent, false: undefined }}
+              />
+            }
+          />
+        </Card>
 
         <SectionTitle>ABOUT</SectionTitle>
         <Card>

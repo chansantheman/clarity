@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { BadgeAward } from '@/components/badges/badge-award';
 import { BibleControls } from '@/components/session/bible-controls';
 import { ChapterCompleteSheet } from '@/components/session/chapter-complete-sheet';
 import { DiscoveryChip } from '@/components/session/discovery-chip';
@@ -17,7 +18,9 @@ import { isChapterComplete, isVerseRead, versesRead } from '@/lib/bible/progress
 import { formatChapterRef, formatRef, type BibleRef, parseRef } from '@/lib/bible/ref';
 import { rarityOf } from '@/lib/lexicon';
 import { getChapter as fetchChapter, type VerseRow } from '@/lib/bible/queries';
+import type { BadgeState } from '@/lib/badges';
 import { bibleProgressStore } from '@/services/bible-progress';
+import { claimAwardsNow } from '@/services/badges';
 import { BibleDatabaseUnavailableError } from '@/services/bible-db';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useChapterDiscovery } from '@/hooks/use-chapter-discovery';
@@ -54,6 +57,20 @@ export default function BibleChapterScreen() {
    * finished. Held in state rather than re-derived on render so the sheet can
    * not change its numbers underneath the user mid-ceremony. */
   const [summary, setSummary] = useState<{ versesRead: number; verseCount: number; minutes: number; mispronounced: number } | null>(null);
+  /**
+   * Badges this chapter just earned, and the action that was waiting when they
+   * landed.
+   *
+   * The order is deliberate: **receipt, then reward, then forward.** The
+   * completion sheet says what was spoken, and only once the user has chosen
+   * "Done" or the next chapter does the ceremony play — after which the choice
+   * they already made is carried out. Interrupting the sheet with a full-screen
+   * ceremony would be two celebrations talking over each other, and firing the
+   * ceremony *instead* of their choice would lose it.
+   */
+  const [awards, setAwards] = useState<BadgeState[]>([]);
+  const [awardIndex, setAwardIndex] = useState(0);
+  const pendingExit = useRef<(() => void) | null>(null);
   useMarkInteractive(Boolean(ref && rows));
 
   // Both re-derive after the session record and the verse bitmap are written, so
@@ -180,6 +197,12 @@ export default function BibleChapterScreen() {
     if (endedReason === 'completed' && complete) {
       setCompleted(true);
       setSheetDismissed(false);
+      // Read from the stores rather than from a render-captured value: the record
+      // and the last verse were written moments ago, so anything this component
+      // already holds is a render behind and would miss the badge this very
+      // chapter earned.
+      setAwards(claimAwardsNow(ref.code));
+      setAwardIndex(0);
       setSummary({
         versesRead: progress ? versesRead(progress) : 0,
         verseCount: rows?.length ?? chapter.verses.length,
@@ -209,6 +232,48 @@ export default function BibleChapterScreen() {
       router.push('/session/results');
     }
   }, [next]);
+
+  /**
+   * Runs `action` now, or holds it behind the badge ceremony when one is owed.
+   * Either way the user's choice is honoured — it is only ever deferred.
+   */
+  const withAwards = useCallback(
+    (action: () => void) => {
+      if (awards.length === 0) {
+        action();
+        return;
+      }
+      pendingExit.current = action;
+      setSheetDismissed(true);
+    },
+    [awards.length],
+  );
+
+  const onAwardNext = useCallback(() => {
+    if (awardIndex + 1 < awards.length) {
+      setAwardIndex((index) => index + 1);
+      return;
+    }
+    setAwards([]);
+    setAwardIndex(0);
+    const exit = pendingExit.current;
+    pendingExit.current = null;
+    exit?.();
+  }, [awardIndex, awards.length]);
+
+  const onAwardViewAll = useCallback(() => {
+    setAwards([]);
+    setAwardIndex(0);
+    pendingExit.current = null;
+    // Out of the session first: the collection is a tab-level screen, and pushing
+    // it onto a full-screen modal session would strand the user inside it.
+    try {
+      router.dismissTo('/');
+    } catch {
+      router.dismissAll();
+    }
+    router.push('/badges' as never);
+  }, []);
 
   if (!ref) return <View style={[styles.center, { backgroundColor: colors.background }]}><Text style={[styles.message, { color: colors.foreground }]}>Chapter not found.</Text></View>;
   if (error) return <View style={[styles.center, { backgroundColor: colors.background }]}><Text style={[styles.message, { color: colors.foreground }]}>{error}</Text></View>;
@@ -246,7 +311,10 @@ export default function BibleChapterScreen() {
             onContinue={handlers.onContinue}
             // The ceremony owns the moment; the pill's three-second roll-on only
             // starts once the sheet is out of the way, so the two never race.
-            autoAdvance={autoContinue && sheetDismissed}
+            // A pending badge ceremony holds it off too — otherwise the auto
+            // advance would navigate out from under the badge that was still
+            // being presented.
+            autoAdvance={autoContinue && sheetDismissed && awards.length === 0}
           />
         )}
       />
@@ -264,10 +332,22 @@ export default function BibleChapterScreen() {
           nextLabel={next ? formatChapterRef(next) : null}
           mispronouncedCount={summary.mispronounced}
           found={discovery.found}
-          onDone={onDone}
-          onNext={onContinue}
+          onDone={() => withAwards(onDone)}
+          onNext={() => withAwards(onContinue)}
           onReviewWords={() => router.push('/session/results')}
           onDismiss={() => setSheetDismissed(true)}
+        />
+      ) : null}
+
+      {/* Above the sheet, and only ever visible once the sheet has stepped
+          aside. `awardIndex` is 1-based on screen: "2 of 3". */}
+      {awards.length > 0 && sheetDismissed ? (
+        <BadgeAward
+          state={awards[awardIndex] ?? null}
+          index={awardIndex + 1}
+          count={awards.length}
+          onNext={onAwardNext}
+          onViewAll={onAwardViewAll}
         />
       ) : null}
     </>

@@ -41,6 +41,7 @@
         "react-native-svg": "15.15.4",
         "react-native-web": "^0.21.2",
         "react-native-worklets": "0.10.0",
+        "rive-react-native": "^9.8.5",
         "zod": "^4.4.3",
       },
       "devDependencies": {
@@ -1014,6 +1015,8 @@
     "resolve-workspace-root": ["resolve-workspace-root@2.0.1", "", {}, "sha512-nR23LHAvaI6aHtMg6RWoaHpdR4D881Nydkzi2CixINyg9T00KgaJdJI6Vwty+Ps8WLxZHuxsS0BseWjxSA4C+w=="],
 
     "restore-cursor": ["restore-cursor@2.0.0", "", { "dependencies": { "onetime": "^2.0.0", "signal-exit": "^3.0.2" } }, "sha512-6IzJLuGi4+R14vwagDHX+JrXmPVtPpn4mffDJ1UdR7/Edm87fl6yi8mMBIVvFtJaNTUvjughmW4hwLhRG7gC1Q=="],
+
+    "rive-react-native": ["rive-react-native@9.8.5", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-hEuULtNdUKD0x3fjjoa4mJ0Hevj3uhquoBt7dLl+DFbo7pX4m57nK0kqQKBa4ACQGfGtkLg5vNXa5EiA2b5lfQ=="],
 
     "safe-buffer": ["safe-buffer@5.2.1", "", {}, "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ=="],
 

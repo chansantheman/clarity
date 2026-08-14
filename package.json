@@ -39,6 +39,7 @@
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
     "react-native-worklets": "0.10.0",
+    "rive-react-native": "^9.8.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -51,7 +52,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "bun scripts/test-history.ts && bun scripts/test-stats.ts && bun scripts/test-settings.ts && bun scripts/test-alignment.ts && bun scripts/test-wav.ts && bun scripts/test-bible.ts && bun scripts/test-lexicon.ts",
+    "test": "bun scripts/test-history.ts && bun scripts/test-stats.ts && bun scripts/test-settings.ts && bun scripts/test-alignment.ts && bun scripts/test-wav.ts && bun scripts/test-bible.ts && bun scripts/test-lexicon.ts && bun scripts/test-badges.ts",
     "audit:plan": "bun scripts/audit-plan-claims.ts",
     "prepare:bible": "bun scripts/prepare-bible-db.ts",
     "build:lexicon": "bun scripts/build-lexicon.ts"

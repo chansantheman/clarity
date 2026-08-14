@@ -61,6 +61,15 @@ export type AppSettings = {
    * is not something to opt out of.
    */
   markLexiconWords: boolean;
+  /**
+   * Preview switch for the badge grid: shows every badge as earned so its art
+   * can be reviewed without actually reading the whole Bible.
+   *
+   * Purely cosmetic — it never touches `award-store.ts` or the ceremony queue,
+   * so turning it off hands back exactly the earned/unearned state the reader's
+   * real history produces.
+   */
+  previewAllBadges: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -71,6 +80,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   teleprompterSizeIndex: TELEPROMPTER_SIZE_FALLBACK,
   autoContinue: true,
   markLexiconWords: false,
+  previewAllBadges: false,
 };
 
 /** Snap to the unit's step and clamp into range. Applied on read as well as on
@@ -142,6 +152,8 @@ function readSettings(kv: KvBackend): AppSettings {
     autoContinue: kv.getBoolean(META_KEY.autoContinue) ?? DEFAULT_SETTINGS.autoContinue,
     markLexiconWords:
       kv.getBoolean(META_KEY.markLexiconWords) ?? DEFAULT_SETTINGS.markLexiconWords,
+    previewAllBadges:
+      kv.getBoolean(META_KEY.previewAllBadges) ?? DEFAULT_SETTINGS.previewAllBadges,
   };
 }
 
@@ -165,6 +177,7 @@ function normalize(patch: Partial<AppSettings>, current: AppSettings): AppSettin
   }
   if (typeof patch.autoContinue === 'boolean') next.autoContinue = patch.autoContinue;
   if (typeof patch.markLexiconWords === 'boolean') next.markLexiconWords = patch.markLexiconWords;
+  if (typeof patch.previewAllBadges === 'boolean') next.previewAllBadges = patch.previewAllBadges;
   return next;
 }
 
@@ -176,6 +189,7 @@ const FIELD_KEY: Record<keyof AppSettings, string> = {
   teleprompterSizeIndex: META_KEY.teleprompterSize,
   autoContinue: META_KEY.autoContinue,
   markLexiconWords: META_KEY.markLexiconWords,
+  previewAllBadges: META_KEY.previewAllBadges,
 };
 
 export function createSettingsStore(deps: SettingsStoreDeps) {

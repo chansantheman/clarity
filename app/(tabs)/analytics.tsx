@@ -1,5 +1,5 @@
 import { GlassContainer } from 'expo-glass-effect';
-import { BadgeCheck, BookOpen, Clock, Flame, Gem, Mic, Star, TrendingUp } from 'lucide-react-native';
+import { Award, BadgeCheck, BookOpen, Clock, Flame, Gem, Mic, Star, TrendingUp } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -16,6 +16,7 @@ import { IntroReveal } from '@/components/splash';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { useTranslation } from '@/hooks/use-app-settings';
+import { useBadgeSummary } from '@/hooks/use-badges';
 import { useBibleRollup } from '@/hooks/use-bible-progress';
 import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
@@ -54,6 +55,7 @@ export default function AnalyticsScreen() {
   const [range, setRange] = useState(0);
   const records = useSessionRecords();
   const lexicon = useLexiconSummary();
+  const badges = useBadgeSummary();
   const rollup = useBibleRollup(useTranslation());
   const now = useNow();
 
@@ -258,6 +260,19 @@ export default function AnalyticsScreen() {
               label="Chapters"
               value={rollup.overall.chaptersComplete}
               unit="read"
+            />
+          </View>
+          <View style={styles.counterRow}>
+            {/* Full width, alone, because the meaningful thing about a badge count
+                is its DENOMINATOR — "14 of 81" is the whole point of a finite
+                collection, and it does not fit in a half-width card beside
+                another. All-time by nature, like the two above it: nothing here
+                can be taken back by a quiet week. */}
+            <CounterCard
+              icon={Award}
+              label="Badges"
+              value={badges.earned}
+              unit={`of ${badges.total} earned`}
             />
           </View>
         </GlassContainer>

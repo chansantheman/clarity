@@ -5,6 +5,7 @@ import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BadgesCard } from '@/components/badges/badges-card';
 import { BookRow } from '@/components/bible/book-row';
 import { ContinueCard } from '@/components/bible/continue-card';
 import { SectionHeader } from '@/components/practice/section-header';
@@ -19,6 +20,7 @@ import { BOOKS, type BookMeta } from '@/lib/bible/canon';
 import { formatReadCount } from '@/lib/bible-format';
 import { formatRef, parseChapterPassageId, type BibleRef } from '@/lib/bible/ref';
 import { useTranslation } from '@/hooks/use-app-settings';
+import { useBadgeSummary } from '@/hooks/use-badges';
 import { useBibleProgress } from '@/hooks/use-bible-progress';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useSessionRecords, useDerivedStats } from '@/hooks/use-session-history';
@@ -44,6 +46,7 @@ export default function BibleScreen() {
   const { getChapter, getBook } = useBibleProgress(code);
   const records = useSessionRecords();
   const stats = useDerivedStats();
+  const badges = useBadgeSummary();
 
   const resume = useMemo(() => {
     const latest = [...records]
@@ -93,10 +96,23 @@ export default function BibleScreen() {
         />
       </IntroReveal>
 
-      <IntroReveal order={2}>
+      {/* Under the resume card, above the canon: the badges you have and the one
+          you are closest to. `fade={false}` because it contains a GlassView, and
+          iOS glass renders empty beneath an animated opacity. */}
+      <IntroReveal order={2} fade={false} style={styles.card}>
+        <BadgesCard
+          earned={badges.earned}
+          total={badges.total}
+          recent={badges.recent}
+          next={badges.next}
+          onOpen={() => router.push('/badges' as never)}
+        />
+      </IntroReveal>
+
+      <IntroReveal order={3}>
         <SectionHeader title="Books" subtitle="66 books · 1,189 chapters" />
       </IntroReveal>
-      <IntroReveal order={3} fade={false} style={styles.segmented}>
+      <IntroReveal order={4} fade={false} style={styles.segmented}>
         <SegmentedControl
           segments={['Old Testament', 'New Testament']}
           selectedIndex={testament}
@@ -105,7 +121,7 @@ export default function BibleScreen() {
       </IntroReveal>
 
       {divisions.map((division, index) => (
-        <IntroReveal key={division.id} order={4 + index} fade={false}>
+        <IntroReveal key={division.id} order={5 + index} fade={false}>
           <SectionHeader title={division.title} />
           {books.filter((book) => book.id >= division.start && book.id <= division.end).map((book) => (
             <BookRow key={book.id} book={book} progress={getBook(book)} onPress={onBook} />

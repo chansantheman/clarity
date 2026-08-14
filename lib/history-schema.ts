@@ -33,6 +33,9 @@ export const KEY = {
   bibleChapter: 'bc/',
   /** One lexicon discovery per key: lx/<normalized word>. */
   lexicon: 'lx/',
+  /** One acknowledged badge per key: bg/<family>:<suffix>. The flag means "the
+   * ceremony has played", never "earned" — earned-ness is derived. */
+  badge: 'bg/',
 } as const;
 
 export const META_KEY = {
@@ -51,6 +54,14 @@ export const META_KEY = {
   autoContinue: 'meta/autoContinue',
   /** Whether lexicon finds are marked in the scripture text itself. */
   markLexiconWords: 'meta/markLexiconWords',
+  /** Preview switch: shows every badge as earned in the grid without touching
+   * the award store, so art can be reviewed without reading the whole Bible. */
+  previewAllBadges: 'meta/previewAllBadges',
+  /** Set once the badges already earned before this feature existed have been
+   * acknowledged silently. Its absence is what distinguishes "you just earned
+   * this" from "you earned this months ago and the app is only now able to say
+   * so" — see `services/badges.ts`. */
+  badgesBackfilled: 'meta/badgesBackfilled',
   wordQuarantineCursor: 'meta/wordQuarantineCursor',
   passageQuarantineCursor: 'meta/passageQuarantineCursor',
   /** Active TranslationCode; absent means the bundled default. */
