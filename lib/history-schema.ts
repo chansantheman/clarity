@@ -49,6 +49,8 @@ export const META_KEY = {
   teleprompterSize: 'meta/teleprompterSize',
   /** Whether a finished chapter auto-advances to the next one. */
   autoContinue: 'meta/autoContinue',
+  /** Whether lexicon finds are marked in the scripture text itself. */
+  markLexiconWords: 'meta/markLexiconWords',
   wordQuarantineCursor: 'meta/wordQuarantineCursor',
   passageQuarantineCursor: 'meta/passageQuarantineCursor',
   /** Active TranslationCode; absent means the bundled default. */

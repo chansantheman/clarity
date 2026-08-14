@@ -4,6 +4,7 @@ import { router, Stack } from 'expo-router';
 import {
   ArrowRight,
   Check,
+  Highlighter,
   Languages,
   Minus,
   Plus,
@@ -239,6 +240,21 @@ export default function SettingsScreen() {
               }}
             />
           </View>
+          <Row
+            icon={Highlighter}
+            title="Mark rare words"
+            caption="Ink Rare and Singular finds in the text once you've said them. Off keeps the reading page exactly as it is."
+            trailing={
+              <Switch
+                value={settings.markLexiconWords}
+                onValueChange={(value) => {
+                  Haptics.selectionAsync();
+                  update({ markLexiconWords: value });
+                }}
+                trackColor={{ true: session.accent, false: undefined }}
+              />
+            }
+          />
           <Row
             icon={ArrowRight}
             title="Auto-continue"

@@ -66,6 +66,30 @@ section('defaults when nothing is stored');
 }
 
 // ---------------------------------------------------------------------------
+section('marking scripture is opt-in');
+{
+  const kv = createMemoryKv();
+  const store = createSettingsStore({ kv });
+  // The reading page is the one surface that must stay calm, so the default
+  // has to be OFF — a fresh install must never ink scripture.
+  assertEq(store.getAll().markLexiconWords, false, 'off until asked for');
+  assertEq(DEFAULT_SETTINGS.markLexiconWords, false, 'and the default says so');
+
+  store.update({ markLexiconWords: true });
+  assertEq(store.getAll().markLexiconWords, true, 'turning it on sticks');
+  assertEq(createSettingsStore({ kv }).getAll().markLexiconWords, true, 'and survives a restart');
+
+  store.update({ markLexiconWords: false });
+  assertEq(store.getAll().markLexiconWords, false, 'and it turns back off');
+  assertEq(
+    createSettingsStore({ kv: createMemoryKv({ [META_KEY.markLexiconWords]: 'yes' as never }) })
+      .getAll().markLexiconWords,
+    false,
+    'a non-boolean on disk falls back to off rather than inking the page',
+  );
+}
+
+// ---------------------------------------------------------------------------
 section('reading is total');
 {
   // Every one of these is a value a bad write, an older build, or a corrupt

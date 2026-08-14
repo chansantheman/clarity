@@ -42,7 +42,7 @@ export default function BibleChapterScreen() {
   const fromVerse = Number.isFinite(parsedFrom) ? Math.max(1, parsedFrom) : undefined;
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
-  const { autoContinue } = useAppSettings();
+  const { autoContinue, markLexiconWords } = useAppSettings();
   const [rows, setRows] = useState<VerseRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
@@ -105,6 +105,11 @@ export default function BibleChapterScreen() {
    */
   const wordAccents = useMemo(() => {
     const map = new Map<number, WordAccent>();
+    // Off by default. An empty map puts the teleprompter back on its original
+    // single-joined-string path, so the reading page is byte-for-byte what it
+    // was before any of this existed. Discovery, chips and the collection are
+    // untouched either way — this only governs ink on scripture.
+    if (!markLexiconWords) return map;
     for (const [index, entry] of discovery.hits) {
       const rarity = rarityOf(entry.occurrences);
       if (rarity === 'rare' || rarity === 'singular') {
@@ -112,7 +117,7 @@ export default function BibleChapterScreen() {
       }
     }
     return map;
-  }, [discovery.hits, scheme]);
+  }, [discovery.hits, markLexiconWords, scheme]);
 
   const next = ref ? nextChapter(ref) : null;
   const nextLabel = next ? `${bookById(next.book)?.abbr ?? bookById(next.book)?.name ?? ''} ${next.chapter}` : 'Results';
@@ -219,7 +224,7 @@ export default function BibleChapterScreen() {
         onContinue={onContinue}
         onWordIndex={bankAtIndex}
         wordAccents={wordAccents}
-        flareIndex={discovery.flareIndex}
+        flareIndex={markLexiconWords ? discovery.flareIndex : null}
         renderTopBarChild={(session) => {
           const index = Math.max(0, Math.min(session.currentWordIndex, chapter.verses.length ? chapter.verses[chapter.verses.length - 1].wordEnd - 1 : 0));
           const verseIndex = verseIndexAt(chapter, index);

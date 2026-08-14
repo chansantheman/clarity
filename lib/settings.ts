@@ -51,6 +51,16 @@ export type AppSettings = {
   /** Index into `TELEPROMPTER_TEXT_SIZES`, 0–2. */
   teleprompterSizeIndex: number;
   autoContinue: boolean;
+  /**
+   * Whether a Rare or Singular lexicon word takes a gold ink in the text once
+   * it has been spoken.
+   *
+   * **Off by default, deliberately.** The reading surface is the one thing in
+   * this app that should be calm, and the chips already announce every find
+   * without touching the scripture. This is for people who want the marks; it
+   * is not something to opt out of.
+   */
+  markLexiconWords: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -60,6 +70,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   translation: 'KJV',
   teleprompterSizeIndex: TELEPROMPTER_SIZE_FALLBACK,
   autoContinue: true,
+  markLexiconWords: false,
 };
 
 /** Snap to the unit's step and clamp into range. Applied on read as well as on
@@ -129,6 +140,8 @@ function readSettings(kv: KvBackend): AppSettings {
     translation: readTranslation(kv),
     teleprompterSizeIndex: readSizeIndex(kv),
     autoContinue: kv.getBoolean(META_KEY.autoContinue) ?? DEFAULT_SETTINGS.autoContinue,
+    markLexiconWords:
+      kv.getBoolean(META_KEY.markLexiconWords) ?? DEFAULT_SETTINGS.markLexiconWords,
   };
 }
 
@@ -151,6 +164,7 @@ function normalize(patch: Partial<AppSettings>, current: AppSettings): AppSettin
     next.teleprompterSizeIndex = patch.teleprompterSizeIndex;
   }
   if (typeof patch.autoContinue === 'boolean') next.autoContinue = patch.autoContinue;
+  if (typeof patch.markLexiconWords === 'boolean') next.markLexiconWords = patch.markLexiconWords;
   return next;
 }
 
@@ -161,6 +175,7 @@ const FIELD_KEY: Record<keyof AppSettings, string> = {
   translation: META_KEY.bibleTranslation,
   teleprompterSizeIndex: META_KEY.teleprompterSize,
   autoContinue: META_KEY.autoContinue,
+  markLexiconWords: META_KEY.markLexiconWords,
 };
 
 export function createSettingsStore(deps: SettingsStoreDeps) {
