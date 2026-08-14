@@ -3,19 +3,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BibleControls } from '@/components/session/bible-controls';
+import { ChapterCompleteSheet } from '@/components/session/chapter-complete-sheet';
 import { ReadingSession, type WriteResult } from '@/components/session/reading-session';
 import { VerseReference } from '@/components/session/verse-reference';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { BOOKS, bookById } from '@/lib/bible/canon';
 import { buildChapterPassage, verseBankThreshold, verseIndexAt, type ChapterPassage } from '@/lib/bible/chapter-passage';
-import { isChapterComplete, isVerseRead } from '@/lib/bible/progress-schema';
-import { formatRef, type BibleRef, parseRef } from '@/lib/bible/ref';
+import { isChapterComplete, isVerseRead, versesRead } from '@/lib/bible/progress-schema';
+import { formatChapterRef, formatRef, type BibleRef, parseRef } from '@/lib/bible/ref';
 import { getChapter as fetchChapter, type VerseRow } from '@/lib/bible/queries';
 import { bibleProgressStore } from '@/services/bible-progress';
 import { BibleDatabaseUnavailableError } from '@/services/bible-db';
 import { useAppSettings } from '@/hooks/use-app-settings';
-import { useBibleProgress } from '@/hooks/use-bible-progress';
+import { useBibleRollup } from '@/hooks/use-bible-progress';
+import { useDerivedStats } from '@/hooks/use-session-history';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import type { SessionEndedReason } from '@/types/history';
 import type { SessionResult } from '@/types/session';
@@ -39,7 +41,20 @@ export default function BibleChapterScreen() {
   const [rows, setRows] = useState<VerseRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
+  /** Set when the ceremony is dismissed without choosing a direction; the
+   * control pill underneath then takes the forward action back, countdown and
+   * all, so backdrop-dismiss lands somewhere sensible rather than nowhere. */
+  const [sheetDismissed, setSheetDismissed] = useState(false);
+  /** What the chapter actually amounted to, snapshotted at the moment it
+   * finished. Held in state rather than re-derived on render so the sheet can
+   * not change its numbers underneath the user mid-ceremony. */
+  const [summary, setSummary] = useState<{ versesRead: number; verseCount: number; minutes: number; mispronounced: number } | null>(null);
   useMarkInteractive(Boolean(ref && rows));
+
+  // Both re-derive after the session record and the verse bitmap are written, so
+  // the counters show the totals INCLUDING the chapter just finished.
+  const rollup = useBibleRollup(ref?.code ?? 'KJV');
+  const stats = useDerivedStats();
 
   useEffect(() => {
     let cancelled = false;
@@ -122,12 +137,28 @@ export default function BibleChapterScreen() {
     );
     if (endedReason === 'completed' && complete) {
       setCompleted(true);
+      setSheetDismissed(false);
+      setSummary({
+        versesRead: progress ? versesRead(progress) : 0,
+        verseCount: rows?.length ?? chapter.verses.length,
+        minutes: result.durationMs / 60_000,
+        mispronounced: result.words.filter((word) => word.status === 'mispronounced').length,
+      });
     } else {
       router.push('/session/results');
     }
-    void result;
     void written;
   }, [chapter, ref, rows]);
+
+  const onDone = useCallback(() => {
+    // Home, not the book browser: "Recently spoken" now leads with the chapter
+    // that was just read, so the loop closes where it started.
+    try {
+      router.dismissTo('/');
+    } catch {
+      router.dismissAll();
+    }
+  }, []);
 
   const onContinue = useCallback(() => {
     if (next) {
@@ -142,36 +173,58 @@ export default function BibleChapterScreen() {
   if (!chapter) return <View style={[styles.center, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.foreground} /><Text style={[styles.loading, { color: scheme === 'dark' ? '#9E9EA6' : '#77777E' }]}>Opening chapter…</Text></View>;
 
   return (
-    <ReadingSession
-      passage={chapter.passage}
-      meta={{ mode: 'scripture', passageId: chapter.passage.id, contentTitle: chapter.passage.title }}
-      navigateToResults={false}
-      onFinished={onFinished}
-      onContinue={onContinue}
-      onWordIndex={bankAtIndex}
-      renderTopBarChild={(session) => {
-        const index = Math.max(0, Math.min(session.currentWordIndex, chapter.verses.length ? chapter.verses[chapter.verses.length - 1].wordEnd - 1 : 0));
-        const verseIndex = verseIndexAt(chapter, index);
-        const verse = verseIndex >= 0 ? chapter.verses[verseIndex].verse : chapter.verses[chapter.verses.length - 1]?.verse ?? 1;
-        return <VerseReference code={ref.code} book={ref.book} chapter={ref.chapter} verse={verse} verseCount={rows?.length ?? chapter.verses.length} />;
-      }}
-      renderControls={(session, handlers) => (
-        <BibleControls
-          status={completed ? 'done' : session.status}
-          error={session.error}
-          meterLevel={session.meterLevel}
-          currentWordIndex={session.currentWordIndex}
-          totalWords={session.words.length}
-          nextLabel={nextLabel}
-          onPauseToggle={handlers.onPauseToggle}
-          onRestart={handlers.onRestart}
-          onFinish={handlers.onStop}
-          onDismiss={handlers.onErrorDismiss}
-          onContinue={handlers.onContinue}
-          autoAdvance={autoContinue}
+    <>
+      <ReadingSession
+        passage={chapter.passage}
+        meta={{ mode: 'scripture', passageId: chapter.passage.id, contentTitle: chapter.passage.title }}
+        navigateToResults={false}
+        onFinished={onFinished}
+        onContinue={onContinue}
+        onWordIndex={bankAtIndex}
+        renderTopBarChild={(session) => {
+          const index = Math.max(0, Math.min(session.currentWordIndex, chapter.verses.length ? chapter.verses[chapter.verses.length - 1].wordEnd - 1 : 0));
+          const verseIndex = verseIndexAt(chapter, index);
+          const verse = verseIndex >= 0 ? chapter.verses[verseIndex].verse : chapter.verses[chapter.verses.length - 1]?.verse ?? 1;
+          return <VerseReference code={ref.code} book={ref.book} chapter={ref.chapter} verse={verse} verseCount={rows?.length ?? chapter.verses.length} />;
+        }}
+        renderControls={(session, handlers) => (
+          <BibleControls
+            status={completed ? 'done' : session.status}
+            error={session.error}
+            meterLevel={session.meterLevel}
+            currentWordIndex={session.currentWordIndex}
+            totalWords={session.words.length}
+            nextLabel={nextLabel}
+            onPauseToggle={handlers.onPauseToggle}
+            onRestart={handlers.onRestart}
+            onFinish={handlers.onStop}
+            onDismiss={handlers.onErrorDismiss}
+            onContinue={handlers.onContinue}
+            // The ceremony owns the moment; the pill's three-second roll-on only
+            // starts once the sheet is out of the way, so the two never race.
+            autoAdvance={autoContinue && sheetDismissed}
+          />
+        )}
+      />
+      {summary != null && ref ? (
+        <ChapterCompleteSheet
+          visible={completed && !sheetDismissed}
+          title={formatChapterRef(ref)}
+          versesRead={summary.versesRead}
+          verseCount={summary.verseCount}
+          complete
+          minutes={summary.minutes}
+          chaptersRead={rollup.overall.chaptersComplete}
+          streak={stats.streak}
+          nextLabel={next ? formatChapterRef(next) : null}
+          mispronouncedCount={summary.mispronounced}
+          onDone={onDone}
+          onNext={onContinue}
+          onReviewWords={() => router.push('/session/results')}
+          onDismiss={() => setSheetDismissed(true)}
         />
-      )}
-    />
+      ) : null}
+    </>
   );
 }
 
