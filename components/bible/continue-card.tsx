@@ -4,6 +4,7 @@ import { Mic } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { ChapterState } from '@/components/bible/chapter-state';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import type { BibleRef } from '@/lib/bible/ref';
 
@@ -42,7 +43,7 @@ export function ContinueCard({ ref, title, caption, progress, onPress }: Continu
         </View>
         <ChapterState progress={progress} complete={progress >= 1} />
       </View>
-      <Pressable onPress={handlePress}>
+      <PressableScale onPress={handlePress} active={!hasGlass}>
         {hasGlass ? (
           <GlassView glassEffectStyle="regular" isInteractive tintColor={theme.button} style={styles.button}>
             <Mic size={20} color={theme.buttonText} fill={theme.buttonText} />
@@ -54,7 +55,7 @@ export function ContinueCard({ ref, title, caption, progress, onPress }: Continu
             <Text style={[styles.buttonLabel, { color: theme.buttonText }]}>Continue</Text>
           </View>
         )}
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

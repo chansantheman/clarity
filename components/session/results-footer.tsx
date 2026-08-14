@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
+import { PressableScale } from '@/components/pressable-scale';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { sessionColors } from '@/constants/session-theme';
@@ -46,9 +47,7 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
         style={[styles.blur, { top: -CHROME_BLUR_BLEED }]}
       />
       <View style={[styles.row, { paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
-        <Pressable
-          onPress={onRetry}
-          style={({ pressed }) => [styles.pillWrap, pressed && !hasGlass && styles.pressed]}>
+        <PressableScale onPress={onRetry} active={!hasGlass} style={styles.pillWrap}>
           {hasGlass ? (
             <GlassView glassEffectStyle="regular" isInteractive style={styles.pill}>
               {retryContent}
@@ -58,11 +57,9 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
               {retryContent}
             </View>
           )}
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
-          onPress={onDone}
-          style={({ pressed }) => [styles.pillWrap, pressed && !hasGlass && styles.pressed]}>
+        <PressableScale onPress={onDone} active={!hasGlass} style={styles.pillWrap}>
           {hasGlass ? (
             <GlassView
               glassEffectStyle="regular"
@@ -74,7 +71,7 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
           ) : (
             <View style={[styles.pill, { backgroundColor: colors.pillDark }]}>{doneContent}</View>
           )}
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );

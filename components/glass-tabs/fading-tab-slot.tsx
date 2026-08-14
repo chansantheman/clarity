@@ -1,7 +1,6 @@
 import { useEffect, useRef, type PropsWithChildren } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
-  Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -10,8 +9,7 @@ import Animated, {
 import { Screen } from 'react-native-screens';
 import type { TabsDescriptor, TabsSlotRenderOptions } from 'expo-router/ui';
 
-/** Strong ease-out — entering content should feel instant, then settle. */
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+import { timing } from '@/constants/motion';
 
 function FadeIn({ focused, children }: PropsWithChildren<{ focused: boolean }>) {
   const progress = useSharedValue(1);
@@ -25,7 +23,9 @@ function FadeIn({ focused, children }: PropsWithChildren<{ focused: boolean }>) 
     }
     if (focused) {
       progress.value = 0;
-      progress.value = withTiming(1, { duration: 220, easing: EASE_OUT });
+      // Screen tier: a strong ease-out so entering content feels instant, then
+      // settles. Reduce Motion is baked into the shared config.
+      progress.value = withTiming(1, timing.screen);
     } else {
       // Outgoing screen hides instantly (display: none) — only entries animate.
       progress.value = 0;

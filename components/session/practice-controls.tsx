@@ -2,7 +2,6 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Pause, Play, RotateCcw, Square } from 'lucide-react-native';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   useColorScheme,
@@ -13,6 +12,7 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
 import { palette } from '@/constants/colors';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { sessionColors } from '@/constants/session-theme';
 import type { PracticeError, PracticeStatus } from '@/types/session';
@@ -112,24 +112,16 @@ export function PracticeControls({
               {error?.message ?? 'Speech recognition is unavailable right now.'}
             </Text>
             <View style={styles.controlsRow}>
-              <Pressable
+              <PressableScale
                 onPress={onErrorDismiss}
-                style={({ pressed }) => [
-                  styles.pill,
-                  { backgroundColor: colors.circleButton },
-                  pressed && styles.pressed,
-                ]}>
+                style={[styles.pill, { backgroundColor: colors.circleButton }]}>
                 <Text style={[styles.pillLabel, { color: foreground }]}>Dismiss</Text>
-              </Pressable>
-              <Pressable
+              </PressableScale>
+              <PressableScale
                 onPress={onRestart}
-                style={({ pressed }) => [
-                  styles.pill,
-                  { backgroundColor: colors.pillDark },
-                  pressed && styles.pressed,
-                ]}>
+                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
                 <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Try Again</Text>
-              </Pressable>
+              </PressableScale>
             </View>
           </View>
         ) : (
@@ -141,38 +133,40 @@ export function PracticeControls({
               timerColor={foreground}
             />
             <View style={styles.controlsRow}>
-              <Pressable
+              {/* Opacity survives here and ONLY here: it is marking the
+                  DISABLED state while a take is being saved, which is exactly
+                  what opacity means. The press itself is the shared spring. */}
+              <PressableScale
                 onPress={onRestart}
                 disabled={processing}
-                style={({ pressed }) => [
+                active={!processing}
+                style={[
                   styles.circle,
                   { backgroundColor: colors.circleButton },
-                  (pressed || processing) && styles.pressed,
+                  processing && styles.disabled,
                 ]}>
                 <RotateCcw size={24} color={foreground} strokeWidth={1.8} />
-              </Pressable>
+              </PressableScale>
 
-              <Pressable
+              <PressableScale
                 onPress={onPauseToggle}
                 disabled={processing}
-                style={({ pressed }) => [
-                  styles.pill,
-                  { backgroundColor: colors.pillDark },
-                  pressed && !processing && styles.pressed,
-                ]}>
+                active={!processing}
+                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
                 {pillContent}
-              </Pressable>
+              </PressableScale>
 
-              <Pressable
+              <PressableScale
                 onPress={onStop}
                 disabled={processing}
-                style={({ pressed }) => [
+                active={!processing}
+                style={[
                   styles.circle,
                   { backgroundColor: colors.circleButton },
-                  (pressed || processing) && styles.pressed,
+                  processing && styles.disabled,
                 ]}>
                 <Square size={22} color={foreground} fill={foreground} />
-              </Pressable>
+              </PressableScale>
             </View>
           </>
         )}
@@ -229,7 +223,9 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontFamily: fonts.semibold,
   },
-  pressed: {
+  /** DISABLED, not pressed. The press response is `PressableScale`'s spring;
+   * opacity is reserved for "you cannot use this right now". */
+  disabled: {
     opacity: 0.75,
   },
   errorWrap: {

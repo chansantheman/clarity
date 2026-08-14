@@ -12,7 +12,6 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -22,6 +21,7 @@ import {
 } from 'react-native';
 
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
+import { PressableScale } from '@/components/pressable-scale';
 import { SegmentedControl } from '@/components/segmented-control';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
@@ -85,11 +85,10 @@ function Row({ icon: Icon, title, caption, trailing, onPress, first }: RowProps)
   );
 
   if (!onPress) return body;
-  // Press feedback is the row's own — no opacity, per the press-feedback rule.
   return (
-    <Pressable onPress={onPress} accessibilityRole="button">
+    <PressableScale onPress={onPress} accessibilityRole="button">
       {body}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -121,14 +120,14 @@ function Stepper({
 
   return (
     <View style={styles.stepper}>
-      <Pressable
+      <PressableScale
         onPress={() => step(-1)}
         accessibilityRole="button"
         accessibilityLabel={`Decrease goal by ${range.step}`}
         hitSlop={8}
         style={[styles.stepButton, { backgroundColor: session.circleButton }]}>
         <Minus size={22} color={colors.foreground} strokeWidth={1.8} />
-      </Pressable>
+      </PressableScale>
       <View style={styles.stepValue}>
         <AnimatedRoundedNumber
           text={String(value)}
@@ -143,14 +142,14 @@ function Stepper({
           {unit === 'minutes' ? 'minutes a day' : value === 1 ? 'chapter a day' : 'chapters a day'}
         </Text>
       </View>
-      <Pressable
+      <PressableScale
         onPress={() => step(1)}
         accessibilityRole="button"
         accessibilityLabel={`Increase goal by ${range.step}`}
         hitSlop={8}
         style={[styles.stepButton, { backgroundColor: session.circleButton }]}>
         <Plus size={22} color={colors.foreground} strokeWidth={1.8} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

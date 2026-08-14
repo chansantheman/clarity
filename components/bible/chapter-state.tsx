@@ -1,11 +1,12 @@
 import { Check, Play } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { fonts } from '@/constants/fonts';
 import { metricColors } from '@/constants/metrics';
+import { timing } from '@/constants/motion';
 import { sessionColors } from '@/constants/session-theme';
 
 const SIZE = 34;
@@ -32,11 +33,8 @@ export function ChapterState({ progress, complete, showLabel = true }: ChapterSt
   }));
 
   useEffect(() => {
-    fill.value = withTiming(clamped, {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-      reduceMotion: ReduceMotion.System,
-    });
+    // One ring speed for the whole app, from `constants/motion.ts`.
+    fill.value = withTiming(clamped, timing.ceremony);
   }, [clamped, fill]);
 
   if (complete) {

@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { ChapterState } from '@/components/bible/chapter-state';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { formatChapterDuration, formatRelativeRead } from '@/lib/bible-format';
 import type { BibleRef } from '@/lib/bible/ref';
@@ -44,7 +45,8 @@ export function ChapterTile({ ref, title, words, progress, onPress }: ChapterTil
   );
 
   return (
-    <Pressable
+    <PressableScale
+      active={!hasGlass}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress(ref);
@@ -55,7 +57,7 @@ export function ChapterTile({ ref, title, words, progress, onPress }: ChapterTil
       ) : (
         <View style={[styles.tile, { backgroundColor: theme.fallback }]}>{body}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

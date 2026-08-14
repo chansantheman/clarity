@@ -1,8 +1,9 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Mic, Shuffle } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import type { FreestyleTopic } from '@/constants/topics';
 
@@ -86,7 +87,7 @@ export function FreestyleCard({ topic, onShuffle, onStart }: FreestyleCardProps)
           <Text style={[styles.caption, { color: theme.secondary }]}>Suggested topic</Text>
           <Text style={[styles.title, { color: theme.foreground }]}>{topic.title}</Text>
         </View>
-        <Pressable onPress={handleShuffle} hitSlop={8}>
+        <PressableScale onPress={handleShuffle} hitSlop={8} active={!hasGlass}>
           {hasGlass ? (
             <GlassView glassEffectStyle="regular" isInteractive style={styles.shuffle}>
               {shuffleContent}
@@ -96,14 +97,15 @@ export function FreestyleCard({ topic, onShuffle, onStart }: FreestyleCardProps)
               {shuffleContent}
             </View>
           )}
-        </Pressable>
+        </PressableScale>
       </View>
 
       <Text style={[styles.prompt, { color: theme.secondary }]} numberOfLines={3}>
         {topic.prompt}
       </Text>
 
-      <Pressable onPress={handleStart} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      {/* Glass answers its own touch; the solid fallback gets the spring. */}
+      <PressableScale onPress={handleStart} active={!hasGlass}>
         {hasGlass ? (
           <GlassView
             glassEffectStyle="regular"
@@ -117,7 +119,7 @@ export function FreestyleCard({ topic, onShuffle, onStart }: FreestyleCardProps)
             {buttonContent}
           </View>
         )}
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

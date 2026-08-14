@@ -6,6 +6,8 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 
+import { REDUCE } from '@/constants/motion';
+
 import { tokenizePassage } from '@/lib/passage-text';
 import { speakingScore } from '@/lib/score';
 import { spokenWordCount } from '@/services/scoring';
@@ -126,6 +128,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       currentWordFraction.value = withTiming(s.fraction, {
         duration: TICK_MS,
         easing: Easing.linear,
+        reduceMotion: REDUCE,
       });
       if (advanced) setCurrentWordIndex(s.wordIndex);
       if (s.elapsedMs % 1000 < TICK_MS) {

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { SegmentedControl } from '@/components/segmented-control';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
@@ -187,10 +188,12 @@ export default function PassageEditorScreen() {
           />
         </EditorCard>
 
-        <Pressable
+        {/* Glass is only mounted while the form is valid, so the spring
+            covers both the disabled state and the non-glass fallback. */}
+        <PressableScale
           onPress={handleSave}
           disabled={!canSave}
-          style={({ pressed }) => pressed && { opacity: 0.85 }}>
+          active={!(hasGlass && canSave)}>
           {hasGlass && canSave ? (
             <GlassView
               glassEffectStyle="regular"
@@ -208,7 +211,7 @@ export default function PassageEditorScreen() {
               {buttonContent}
             </View>
           )}
-        </Pressable>
+        </PressableScale>
       </ScrollView>
 
       {/* Custom title on the LEFT of the header bar (iOS centers regular

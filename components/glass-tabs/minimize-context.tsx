@@ -6,13 +6,15 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { spring } from '@/constants/motion';
+
 /**
  * Spring, not timing: scroll direction flips mid-animation constantly, and a
  * spring retargets while preserving velocity — a timing curve would restart
  * from zero and feel mechanical. Critically damped (ratio 1): no overshoot
  * and no long settling tail, which matters because the bar animates layout.
  */
-export const MINIMIZE_SPRING = { duration: 380, dampingRatio: 1 };
+export const MINIMIZE_SPRING = spring.exact;
 
 export type MinimizeState = {
   /** 0 = expanded (icons + labels), 1 = minimized (icons only). */

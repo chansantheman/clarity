@@ -22,6 +22,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 
 /** Opal-style layout: 2 full cards centered with a 15% peek of the next card
@@ -249,7 +250,7 @@ const PassageCard = memo(function PassageCard({
       {/* The whole card is the button; the native interactive glass supplies
           the press feedback, so no pressed-opacity (dropping opacity can
           also disable the glass effect entirely). */}
-      <Pressable onPress={handleStart} style={styles.clip}>
+      <PressableScale onPress={handleStart} active={!hasGlass} style={styles.clip}>
         {hasGlass ? (
           <GlassView
             glassEffectStyle="regular"
@@ -263,7 +264,7 @@ const PassageCard = memo(function PassageCard({
             {cardBody}
           </View>
         )}
-      </Pressable>
+      </PressableScale>
 
       {/* Off-center depth blur, iOS only (parity with the reference app). */}
       {Platform.OS === 'ios' && (

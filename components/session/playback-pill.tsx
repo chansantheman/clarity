@@ -1,12 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Pause, Play } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
+import { sessionColors } from '@/constants/session-theme';
 import { useResultPlayback } from '@/hooks/use-result-playback';
 import { formatClock } from '@/lib/metrics';
-import { sessionColors } from '@/constants/session-theme';
 import type { SessionResult } from '@/types/session';
 
 const SECONDARY = { light: '#77777E', dark: '#9E9EA6' } as const;
@@ -40,14 +41,10 @@ export function PlaybackPill({ result }: PlaybackPillProps) {
 
   const body = (
     <>
-      <Pressable
+      <PressableScale
         onPress={handleToggle}
         hitSlop={8}
-        style={({ pressed }) => [
-          styles.playCircle,
-          { backgroundColor: colors.pillDark },
-          pressed && { opacity: 0.8 },
-        ]}>
+        style={[styles.playCircle, { backgroundColor: colors.pillDark }]}>
         {playback.isPlaying ? (
           <Pause size={18} color={colors.pillDarkText} fill={colors.pillDarkText} />
         ) : (
@@ -59,7 +56,7 @@ export function PlaybackPill({ result }: PlaybackPillProps) {
             style={{ marginLeft: 2 }}
           />
         )}
-      </Pressable>
+      </PressableScale>
 
       <View style={styles.waveform}>
         {result.waveform.map((v, i) => (

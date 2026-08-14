@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { DRILL_META } from '@/constants/drills';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { SKILL_LABELS } from '@/constants/metrics';
 import { SKILL_ICONS } from '@/constants/skill-icons';
@@ -65,7 +66,7 @@ export function DrillCard({ drill, onStart }: DrillCardProps) {
   );
 
   return (
-    <Pressable onPress={handlePress} style={styles.item}>
+    <PressableScale onPress={handlePress} active={!hasGlass} style={styles.item}>
       {hasGlass ? (
         <GlassView
           glassEffectStyle="regular"
@@ -76,7 +77,7 @@ export function DrillCard({ drill, onStart }: DrillCardProps) {
       ) : (
         <View style={[styles.card, { backgroundColor: theme.solidFallback }]}>{body}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

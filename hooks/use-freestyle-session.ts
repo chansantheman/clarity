@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { REDUCE } from '@/constants/motion';
 import { File, Paths } from 'expo-file-system';
 import {
   ExpoSpeechRecognitionModule,
@@ -171,7 +173,7 @@ export function useFreestyleSession(): FreestyleSession {
     if (m.status === 'done') return;
     m.expectEnd = true;
     m.listeningSinceWall = null;
-    meterLevel.value = withTiming(0, { duration: 160 });
+    meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
     try {
       ExpoSpeechRecognitionModule.abort();
     } catch {
@@ -233,7 +235,7 @@ export function useFreestyleSession(): FreestyleSession {
       setResult(null);
       setError(null);
     }
-    meterLevel.value = withTiming(0, { duration: 120 });
+    meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
   };
 
   // ---- native events ------------------------------------------------------
@@ -365,7 +367,7 @@ export function useFreestyleSession(): FreestyleSession {
       releaseEngine(instanceId);
       if (m.status === 'listening' || m.status === 'paused') {
         m.expectEnd = true;
-        meterLevel.value = withTiming(0, { duration: 120 });
+        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
         try {
           ExpoSpeechRecognitionModule.abort();
         } catch {
@@ -489,7 +491,7 @@ export function useFreestyleSession(): FreestyleSession {
         const m = machineRef.current!;
         if (m.status !== 'listening') return;
         m.expectEnd = true;
-        meterLevel.value = withTiming(0, { duration: 160 });
+        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
         accumulate();
         setStatusSafe('paused');
         try {
@@ -531,7 +533,7 @@ export function useFreestyleSession(): FreestyleSession {
       cancel() {
         const m = machineRef.current!;
         m.expectEnd = true;
-        meterLevel.value = withTiming(0, { duration: 120 });
+        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
         accumulate();
         try {
           ExpoSpeechRecognitionModule.abort();
@@ -548,7 +550,7 @@ export function useFreestyleSession(): FreestyleSession {
         if (m.status === 'done' && m.result) return m.result;
         m.expectEnd = true;
         m.stopping = true;
-        meterLevel.value = withTiming(0, { duration: 160 });
+        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
         accumulate();
         setStatusSafe('processing');
         try {

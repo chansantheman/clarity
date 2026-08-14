@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { AnimatedDashedBorder } from '@/components/animated-dashed-border';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { SKILL_LABELS } from '@/constants/metrics';
 import type { Passage } from '@/types/session';
@@ -89,7 +90,8 @@ export function PassageRow({ passage, onPress, onLongPress }: PassageRowProps) {
   );
 
   return (
-    <Pressable
+    <PressableScale
+      active={!hasGlass}
       onPress={handlePress}
       onLongPress={onLongPress ? () => onLongPress(passage) : undefined}>
       {hasGlass ? (
@@ -102,7 +104,7 @@ export function PassageRow({ passage, onPress, onLongPress }: PassageRowProps) {
       ) : (
         <View style={[styles.row, { backgroundColor: theme.solidFallback }]}>{body}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -117,7 +119,7 @@ export function AddPassageRow({ onPress }: { onPress: () => void }) {
   };
 
   return (
-    <Pressable onPress={handlePress} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+    <PressableScale onPress={handlePress}>
       <AnimatedDashedBorder
         style={styles.addBorder}
         borderRadius={26}
@@ -137,7 +139,7 @@ export function AddPassageRow({ onPress }: { onPress: () => void }) {
           </View>
         </View>
       </AnimatedDashedBorder>
-    </Pressable>
+    </PressableScale>
   );
 }
 

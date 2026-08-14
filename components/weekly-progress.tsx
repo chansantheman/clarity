@@ -10,6 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
+import { timing } from '@/constants/motion';
 
 const RING_SIZE = 36;
 const STROKE_WIDTH = 2;
@@ -46,10 +47,9 @@ const DEFAULT_HISTORY = [false, false, false, false, true] as const;
 function TodayRing({ progress, color }: { progress: number; color: string }) {
   const fill = useSharedValue(0);
   useEffect(() => {
-    fill.value = withTiming(Math.max(0, Math.min(progress, 1)), {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-    });
+    // Ceremony tier from the shared constants — the same 900ms every other ring
+    // and meter in the app uses, now defined once instead of copied three times.
+    fill.value = withTiming(Math.max(0, Math.min(progress, 1)), timing.ceremony);
   }, [progress, fill]);
 
   const animatedProps = useAnimatedProps(() => ({

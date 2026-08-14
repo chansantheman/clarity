@@ -1,13 +1,13 @@
 import { createContext, use, useEffect, useRef } from 'react';
 import type { ViewProps } from 'react-native';
 import Animated, {
-  Easing,
-  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+
+import { ENTER_DY, REDUCE, staggerDelay, timing } from '@/constants/motion';
 
 /** True once the splash has ended and screen content may animate in. Defaults
  * to true so anything rendered outside the provider simply shows. */
@@ -15,11 +15,9 @@ const IntroContext = createContext(true);
 
 export const IntroRevealProvider = IntroContext.Provider;
 
-/** Gap between successive `order` slots. */
-const STAGGER_MS = 80;
-/** Head start so the splash fade is underway before the first item moves. */
-const BASE_DELAY_MS = 120;
-const DURATION_MS = 450;
+/** All four numbers now live in `constants/motion.ts`, so a lexicon-chip
+ * cascade or a completion-sheet reveal staggers on exactly the same beat as a
+ * screen's first paint — which is what makes them read as one app. */
 
 /**
  * Animated style for the intro reveal: hidden until the splash reveal begins,
@@ -33,22 +31,14 @@ const DURATION_MS = 450;
  * opacity is animated. Those items rely on the splash overlay's own fade-out
  * for their fade-in, and slide into place beneath it.
  */
-export function useIntroRevealStyle(order: number, dy = 14, fade = true) {
+export function useIntroRevealStyle(order: number, dy = ENTER_DY, fade = true) {
   const revealed = use(IntroContext);
   const skipped = useRef(revealed).current;
   const progress = useSharedValue(skipped ? 1 : 0);
 
   useEffect(() => {
     if (revealed && !skipped) {
-      progress.value = withDelay(
-        BASE_DELAY_MS + order * STAGGER_MS,
-        withTiming(1, {
-          duration: DURATION_MS,
-          easing: Easing.out(Easing.cubic),
-          reduceMotion: ReduceMotion.System,
-        }),
-        ReduceMotion.System,
-      );
+      progress.value = withDelay(staggerDelay(order), withTiming(1, timing.entrance), REDUCE);
     }
   }, [revealed, skipped, order, progress]);
 
@@ -71,7 +61,7 @@ export type IntroRevealProps = ViewProps & {
  * fades/slides them in at their stagger slot. */
 export function IntroReveal({
   order,
-  dy = 14,
+  dy = ENTER_DY,
   fade = true,
   style,
   children,

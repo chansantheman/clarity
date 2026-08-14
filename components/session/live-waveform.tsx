@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { fonts } from '@/constants/fonts';
+import { REDUCE } from '@/constants/motion';
 import { formatClock } from '@/lib/metrics';
 
 const BAR_COUNT = 26;
@@ -30,6 +31,7 @@ const Bar = memo(function Bar({
   const style = useAnimatedStyle(() => ({
     height: withTiming(MIN_HEIGHT + samples.value[index] * (MAX_HEIGHT - MIN_HEIGHT), {
       duration: SAMPLE_MS,
+      reduceMotion: REDUCE,
     }),
   }));
   return <Animated.View style={[styles.bar, { backgroundColor: color }, style]} />;

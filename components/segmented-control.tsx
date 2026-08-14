@@ -15,11 +15,11 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { fonts } from '@/constants/fonts';
+import { spring } from '@/constants/motion';
 
 const TRACK_PADDING = 3;
+/** 44pt: the hit-target floor, so the segments need no hitSlop. */
 const HEIGHT = 44;
-/** Snappy but settled; interruptible when the user taps quickly. */
-const SPRING = { damping: 32, stiffness: 420, mass: 0.9 } as const;
 
 const THEME = {
   light: {
@@ -60,7 +60,7 @@ export function SegmentedControl({
 
   const offset = useSharedValue(selectedIndex);
   useEffect(() => {
-    offset.value = withSpring(selectedIndex, SPRING);
+    offset.value = withSpring(selectedIndex, spring.snap);
   }, [selectedIndex, offset]);
 
   const thumbStyle = useAnimatedStyle(() => ({
@@ -80,6 +80,8 @@ export function SegmentedControl({
           ]}
         />
       )}
+      {/* Deliberately NOT a PressableScale: the thumb sliding under your finger
+          IS the press response here, and scaling the segment would fight it. */}
       {segments.map((segment, index) => (
         <Pressable
           key={segment}

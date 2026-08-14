@@ -1,12 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ArrowRight, Check, Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
 import { SpeechRibbon } from '@/components/session/speech-ribbon';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { palette } from '@/constants/colors';
 import { sessionColors } from '@/constants/session-theme';
@@ -95,25 +96,25 @@ export function BibleControls({
           <Text style={[styles.errorTitle, { color: foreground }]}>Something went wrong</Text>
           <Text style={[styles.errorMessage, { color: secondary }]}>{error?.message ?? 'Speech recognition is unavailable right now.'}</Text>
           <View style={styles.controlsRow}>
-            <Pressable onPress={onDismiss} style={[styles.smallPill, { backgroundColor: theme.circleButton }]}><Text style={[styles.label, { color: foreground }]}>Dismiss</Text></Pressable>
-            <Pressable onPress={onRestart} style={[styles.smallPill, { backgroundColor: theme.pillDark }]}><Text style={[styles.label, { color: theme.pillDarkText }]}>Try Again</Text></Pressable>
+            <PressableScale onPress={onDismiss} style={[styles.smallPill, { backgroundColor: theme.circleButton }]}><Text style={[styles.label, { color: foreground }]}>Dismiss</Text></PressableScale>
+            <PressableScale onPress={onRestart} style={[styles.smallPill, { backgroundColor: theme.pillDark }]}><Text style={[styles.label, { color: theme.pillDarkText }]}>Try Again</Text></PressableScale>
           </View>
         </View>
       ) : (
         <>
           <SpeechRibbon meterLevel={meterLevel} currentWordIndex={currentWordIndex} />
           <View style={styles.controlsRow}>
-            <Pressable onPress={onRestart} disabled={processing} style={[styles.circle, { backgroundColor: theme.circleButton }]}>
+            <PressableScale onPress={onRestart} disabled={processing} active={!processing} style={[styles.circle, { backgroundColor: theme.circleButton }, processing && styles.disabled]}>
               <RotateCcw size={24} color={foreground} strokeWidth={1.8} />
-            </Pressable>
-            <Pressable onPress={done ? onContinue : onPauseToggle} disabled={processing && !done} style={[styles.pill, { backgroundColor: done ? theme.accent : theme.pillDark }]}>
+            </PressableScale>
+            <PressableScale onPress={done ? onContinue : onPauseToggle} disabled={processing && !done} active={!(processing && !done)} style={[styles.pill, { backgroundColor: done ? theme.accent : theme.pillDark }]}>
               {done ? <ArrowRight size={20} color="#FFFFFF" strokeWidth={2.2} /> : processing ? <ActivityIndicator size="small" color={theme.pillDarkText} /> : paused ? <Play size={20} color={theme.pillDarkText} fill={theme.pillDarkText} /> : <Pause size={20} color={theme.pillDarkText} fill={theme.pillDarkText} />}
               <Text numberOfLines={1} style={[styles.label, { color: done ? '#FFFFFF' : theme.pillDarkText }]}>{done ? `Continue to ${nextLabel}` : processing ? 'Saving…' : paused ? 'Resume' : 'Pause'}</Text>
               {done ? <Animated.View style={[styles.autoHairline, { backgroundColor: 'rgba(255,255,255,0.35)' }, hairlineStyle]} /> : null}
-            </Pressable>
-            <Pressable onPress={onFinish} disabled={processing || done} style={[styles.circle, { backgroundColor: theme.circleButton }]}>
+            </PressableScale>
+            <PressableScale onPress={onFinish} disabled={processing || done} active={!(processing || done)} style={[styles.circle, { backgroundColor: theme.circleButton }, (processing || done) && styles.disabled]}>
               <Check size={22} color={foreground} strokeWidth={2.5} />
-            </Pressable>
+            </PressableScale>
           </View>
         </>
       )}
@@ -142,6 +143,8 @@ const styles = StyleSheet.create({
   controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
   circle: { width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, alignItems: 'center', justifyContent: 'center' },
   pill: { flex: 1, height: CIRCLE, borderRadius: CIRCLE / 2, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, position: 'relative', overflow: 'hidden' },
+  /** DISABLED, not pressed — opacity's one legitimate job. */
+  disabled: { opacity: 0.75 },
   smallPill: { height: CIRCLE, paddingHorizontal: 20, borderRadius: CIRCLE / 2, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 17, fontFamily: fonts.semibold },
   autoHairline: { position: 'absolute', left: 20, right: 20, bottom: 0, height: 2 },

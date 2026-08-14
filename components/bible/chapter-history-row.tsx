@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { ChapterState } from '@/components/bible/chapter-state';
+import { PressableScale } from '@/components/pressable-scale';
 import { divisionForBook } from '@/constants/bible-art';
 import { fonts } from '@/constants/fonts';
 import type { BibleRef } from '@/lib/bible/ref';
@@ -66,7 +67,8 @@ export function ChapterHistoryRow({
   );
 
   return (
-    <Pressable
+    <PressableScale
+      active={!hasGlass}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${meta}`}
       onPress={() => {
@@ -80,7 +82,7 @@ export function ChapterHistoryRow({
       ) : (
         <View style={[styles.row, { backgroundColor: theme.fallback }]}>{body}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

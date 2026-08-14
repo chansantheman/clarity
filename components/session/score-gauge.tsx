@@ -5,6 +5,7 @@ import { Easing, useSharedValue, withDelay, withTiming } from 'react-native-rean
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
+import { EASE, REDUCE } from '@/constants/motion';
 import { metricColors } from '@/constants/metrics';
 import { DeltaLabel } from '@/components/metrics';
 import { scoreBand } from '@/lib/score';
@@ -57,7 +58,8 @@ export function ScoreGauge({ score, delta }: ScoreGaugeProps) {
       FILL_DELAY_MS,
       withTiming(clamped / 100, {
         duration: FILL_DURATION_MS,
-        easing: Easing.out(Easing.cubic),
+        easing: EASE,
+        reduceMotion: REDUCE,
       }),
     );
     const timeout = setTimeout(() => setDisplayScore(clamped), FILL_DELAY_MS);

@@ -1,9 +1,10 @@
-import { GlassContainer, GlassView } from 'expo-glass-effect';
+import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { CircleUser, Flame } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, useColorScheme } from 'react-native';
+import { StyleSheet, Text, useColorScheme } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 
@@ -27,6 +28,7 @@ export function HeaderActions({
 }) {
   const dark = useColorScheme() === 'dark';
   const colors = dark ? palette.dark : palette.light;
+  const hasGlass = isLiquidGlassAvailable();
 
   const openSettings = () => {
     // "You changed a selection" — opening a preferences sheet, not committing
@@ -42,15 +44,16 @@ export function HeaderActions({
         <Flame size={24} color={STREAK_FLAME} fill={STREAK_FLAME} />
         <Text style={[styles.streakCount, { color: colors.foreground }]}>{streak}</Text>
       </GlassView>
-      <Pressable
+      <PressableScale
         onPress={openSettings}
+        active={!hasGlass}
         accessibilityRole="button"
         accessibilityLabel="Settings"
         hitSlop={8}>
         <GlassView isInteractive style={styles.avatar}>
           <CircleUser size={24} color={dark ? '#8E8E93' : '#98989E'} />
         </GlassView>
-      </Pressable>
+      </PressableScale>
     </GlassContainer>
   );
 }

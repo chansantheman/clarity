@@ -12,6 +12,7 @@ import {
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 
+import { REDUCE } from '@/constants/motion';
 import { tokenizePassage } from '@/lib/passage-text';
 import { PassageAligner } from '@/services/alignment';
 import { assessSession } from '@/services/azure-pronunciation';
@@ -198,9 +199,10 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       const observedAnimation = withTiming(observed, {
         duration: 70,
         easing: Easing.out(Easing.quad),
+        reduceMotion: REDUCE,
       });
       currentWordFraction.value = resetForNewWord
-        ? withSequence(withTiming(0, { duration: 0 }), observedAnimation)
+        ? withSequence(withTiming(0, { duration: 0, reduceMotion: REDUCE }), observedAnimation)
         : observedAnimation;
       return;
     }
@@ -209,13 +211,20 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     const catchUp = withTiming(observed, {
       duration: 55,
       easing: Easing.out(Easing.quad),
+      reduceMotion: REDUCE,
     });
+    // Under Reduce Motion this resolves instantly, so the active word reads as
+    // ~fully spoken the moment it becomes active. That is the right trade: the
+    // highlight is still on the correct word, and a highlight that creeps
+    // continuously across the screen is precisely the motion the setting exists
+    // to stop.
     const coast = withTiming(0.94, {
       duration: remainingMs,
       easing: Easing.linear,
+      reduceMotion: REDUCE,
     });
     currentWordFraction.value = resetForNewWord
-      ? withSequence(withTiming(0, { duration: 0 }), catchUp, coast)
+      ? withSequence(withTiming(0, { duration: 0, reduceMotion: REDUCE }), catchUp, coast)
       : withSequence(catchUp, coast);
   };
 
@@ -250,7 +259,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     m.speechActive = false;
     cancelAnimation(currentWordFraction);
     currentWordFraction.value = 0;
-    meterLevel.value = withTiming(0, { duration: 160 });
+    meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
     try {
       ExpoSpeechRecognitionModule.abort();
     } catch {
@@ -321,7 +330,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     }
     cancelAnimation(currentWordFraction);
     currentWordFraction.value = 0;
-    meterLevel.value = withTiming(0, { duration: 120 });
+    meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
   };
 
   // ---- native events ------------------------------------------------------
@@ -494,7 +503,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.speechActive = false;
         cancelAnimation(currentWordFraction);
         currentWordFraction.value = 0;
-        meterLevel.value = withTiming(0, { duration: 120 });
+        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
         try {
           ExpoSpeechRecognitionModule.abort();
         } catch {
@@ -667,7 +676,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         if (m.status !== 'listening') return;
         m.expectEnd = true;
         setSpeechActive(m, false);
-        meterLevel.value = withTiming(0, { duration: 160 });
+        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
         accumulate();
         setStatusSafe('paused');
         try {
@@ -712,7 +721,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.expectEnd = true;
         setSpeechActive(m, false);
         currentWordFraction.value = 0;
-        meterLevel.value = withTiming(0, { duration: 120 });
+        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
         accumulate();
         try {
           ExpoSpeechRecognitionModule.abort();
@@ -734,7 +743,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.expectEnd = true;
         m.stopping = true;
         setSpeechActive(m, false);
-        meterLevel.value = withTiming(0, { duration: 160 });
+        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
         accumulate();
         setStatusSafe('processing');
         try {

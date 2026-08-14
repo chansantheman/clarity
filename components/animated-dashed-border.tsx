@@ -10,13 +10,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
-  Easing,
   useAnimatedProps,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
+
+import { LINEAR, REDUCE } from '@/constants/motion';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -71,8 +72,17 @@ export function AnimatedDashedBorder({
     // Clockwise travel reads as a negative offset shift on this path.
     const target = direction === 'clockwise' ? -cycle : cycle;
     phase.set(0);
+    // An infinite marching loop is exactly the kind of ambient motion Reduce
+    // Motion exists to stop, so the flag goes on BOTH the inner timing and the
+    // repeat wrapper — the wrapper is what would otherwise keep restarting it.
     phase.set(
-      withRepeat(withTiming(target, { duration: animationSpeed, easing: Easing.linear }), -1, false)
+      withRepeat(
+        withTiming(target, { duration: animationSpeed, easing: LINEAR, reduceMotion: REDUCE }),
+        -1,
+        false,
+        undefined,
+        REDUCE,
+      ),
     );
   }, [cycle, animationSpeed, direction, phase]);
 

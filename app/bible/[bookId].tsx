@@ -3,11 +3,13 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChapterTile } from '@/components/bible/chapter-tile';
+import { PressableScale } from '@/components/pressable-scale';
+
 import { SegmentedControl } from '@/components/segmented-control';
 import { IntroReveal } from '@/components/splash';
 import { palette } from '@/constants/colors';
@@ -69,13 +71,13 @@ export default function BibleBookScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 140 }}>
       <View style={styles.header}>
-        <Pressable onPress={back} hitSlop={8}>
+        <PressableScale onPress={back} hitSlop={8} active={!hasGlass}>
           {hasGlass ? (
             <GlassView glassEffectStyle="regular" isInteractive style={styles.back}><ChevronLeft size={24} color={colors.foreground} /></GlassView>
           ) : (
             <View style={[styles.back, { backgroundColor: circle }]}><ChevronLeft size={24} color={colors.foreground} /></View>
           )}
-        </Pressable>
+        </PressableScale>
         <View style={styles.headerCopy}>
           <Text style={[styles.title, { color: colors.foreground }]}>{book.name}</Text>
           <Text style={[styles.subtitle, { color: scheme === 'dark' ? '#9E9EA6' : '#77777E' }]}>

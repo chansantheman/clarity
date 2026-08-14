@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TabListProps, TabTriggerSlotProps } from 'expo-router/ui';
 
 import { fonts } from '@/constants/fonts';
+import { spring } from '@/constants/motion';
 
 import { MINIMIZE_SPRING, setMinimized, useMinimizeState } from './minimize-context';
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from './progressive-blur';
@@ -56,7 +57,10 @@ const HIGHLIGHT_MINIMIZED = ICON_SIZE + ITEM_PAD_V * 2;
  * preserved velocity. Slight under-damping gives the pill a tiny settle,
  * safe here because it's transform-only (no layout involved).
  */
-const SLIDE_SPRING = { duration: 420, dampingRatio: 0.82 };
+/** Under-damped: a small overshoot and settle, because the pill is something
+ * the user DID move. `constants/motion.ts` explains why that differs from the
+ * critically damped minimize spring. */
+const SLIDE_SPRING = spring.settle;
 
 export type GlassTabBarTheme = {
   activeTint: string;

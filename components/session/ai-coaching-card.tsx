@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 
 import { LoadingSpinner } from '@/components/loading-spinner';
 import { palette } from '@/constants/colors';
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 import { sessionColors } from '@/constants/session-theme';
 import { useAiCoaching } from '@/hooks/use-ai-coaching';
@@ -90,18 +91,17 @@ export function AiCoachingCard({ result }: AiCoachingCardProps) {
           <View style={styles.errorState}>
             <Text style={[styles.stateTitle, { color: foreground }]}>Coaching couldn’t load</Text>
             <Text style={[styles.stateBody, { color: secondary }]}>{coaching.error}</Text>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Retry AI coaching"
               onPress={coaching.retry}
-              style={({ pressed }) => [
-                styles.retryButton,
-                { backgroundColor: ICON_BACKGROUND[scheme] },
-                pressed && styles.pressed,
-              ]}>
+              // The pill is 38pt tall, under the 44pt floor. hitSlop makes the
+              // touch target 50pt without changing how it looks.
+              hitSlop={6}
+              style={[styles.retryButton, { backgroundColor: ICON_BACKGROUND[scheme] }]}>
               <RefreshCw size={17} color={colors.accent} strokeWidth={1.8} />
               <Text style={[styles.retryLabel, { color: colors.accent }]}>Try again</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         ) : null}
 

@@ -1,10 +1,11 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ChevronDown } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
+import { PressableScale } from '@/components/pressable-scale';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { sessionColors } from '@/constants/session-theme';
@@ -22,7 +23,7 @@ function CircleButton({ onPress, children }: CircleButtonProps) {
   const hasGlass = isLiquidGlassAvailable();
 
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={({ pressed }) => !hasGlass && pressed && { opacity: 0.7 }}>
+    <PressableScale onPress={onPress} hitSlop={8} active={!hasGlass}>
       {hasGlass ? (
         <GlassView glassEffectStyle="regular" isInteractive style={styles.circle}>
           {children}
@@ -30,7 +31,7 @@ function CircleButton({ onPress, children }: CircleButtonProps) {
       ) : (
         <View style={[styles.circle, { backgroundColor: colors.circleButton }]}>{children}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

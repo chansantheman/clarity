@@ -2,9 +2,8 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Mic } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated, {
-  Easing,
   Extrapolation,
   interpolate,
   interpolateColor,
@@ -16,8 +15,10 @@ import Animated, {
 import Svg, { Line } from 'react-native-svg';
 
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
+import { PressableScale } from '@/components/pressable-scale';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
+import { timing } from '@/constants/motion';
 
 /** Radial tick gauge: exactly the BOTTOM half of a ring whose centre sits at
  * the top of the card, so the ticks fan downward around the text, which sits
@@ -127,10 +128,9 @@ export function DailyGoalCard({
   const clamped = Math.max(0, Math.min(percent, 100));
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.value = withTiming(clamped / 100, {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-    });
+    // Ceremony tier, from the shared constants: every ring and meter in the app
+    // fills at exactly one speed, and it is now defined in one place.
+    progress.value = withTiming(clamped / 100, timing.ceremony);
   }, [clamped, progress]);
 
   const handlePress = () => {
@@ -190,7 +190,9 @@ export function DailyGoalCard({
         </View>
       </View>
 
-      <Pressable onPress={handlePress} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      {/* Scale on the solid path only — the glass button's native interactive
+          response already answers the touch, and doubling them reads loose. */}
+      <PressableScale onPress={handlePress} active={!hasGlass}>
         {hasGlass ? (
           <GlassView
             glassEffectStyle="regular"
@@ -204,7 +206,7 @@ export function DailyGoalCard({
             {buttonContent}
           </View>
         )}
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

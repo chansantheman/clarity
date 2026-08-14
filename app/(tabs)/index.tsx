@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { BookOpen, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { EmptyStateCard } from '@/components/empty-state-card';
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
 import { PassageCarousel, type PassageItem } from '@/components/passage-carousel';
+import { PressableScale } from '@/components/pressable-scale';
 import { ProgressCard } from '@/components/progress-card';
 import { IntroReveal } from '@/components/splash';
 import { WeeklyProgress } from '@/components/weekly-progress';
@@ -224,13 +225,13 @@ export default function HomeScreen() {
                 onPress={(ref) => openChapter(ref)}
               />
             ))}
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               onPress={() => router.push('/bible')}
-              hitSlop={8}
+              hitSlop={12}
               style={styles.seeAllWrap}>
               <Text style={[styles.seeAll, { color: accent }]}>See all</Text>
-            </Pressable>
+            </PressableScale>
           </>
         ) : (
           <EmptyStateCard

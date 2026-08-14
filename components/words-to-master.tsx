@@ -2,8 +2,9 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Play, Volume2 } from 'lucide-react-native';
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { fonts } from '@/constants/fonts';
 
 const THEME = {
@@ -68,16 +69,13 @@ export function WordsToMaster({ words, onPracticeAll, onSpeak }: WordsToMasterPr
         <Text style={[styles.summary, { color: theme.secondary }]}>
           {words.length} {words.length === 1 ? 'word needs' : 'words need'} work
         </Text>
-        <Pressable
+        <PressableScale
           onPress={handlePracticeAll}
-          style={({ pressed }) => [
-            styles.practiceAll,
-            { backgroundColor: theme.badgeBg },
-            pressed && { opacity: 0.85 },
-          ]}>
+          hitSlop={8}
+          style={[styles.practiceAll, { backgroundColor: theme.badgeBg }]}>
           <Play size={13} color={theme.badgeText} fill={theme.badgeText} />
           <Text style={[styles.practiceAllLabel, { color: theme.badgeText }]}>Practice all</Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       {words.map((item, i) => (
@@ -92,16 +90,12 @@ export function WordsToMaster({ words, onPracticeAll, onSpeak }: WordsToMasterPr
                 <Text style={[styles.chipLabel, { color: theme.chipText }]}>{item.count}×</Text>
               </View>
             </View>
-            <Pressable
+            <PressableScale
               onPress={() => handleSpeak(item.word)}
               hitSlop={8}
-              style={({ pressed }) => [
-                styles.speaker,
-                { backgroundColor: theme.speakerBg },
-                pressed && { opacity: 0.6 },
-              ]}>
+              style={[styles.speaker, { backgroundColor: theme.speakerBg }]}>
               <Volume2 size={19} color={theme.speakerIcon} fill={theme.speakerIcon} />
-            </Pressable>
+            </PressableScale>
           </View>
         </Fragment>
       ))}

@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { ChapterState } from '@/components/bible/chapter-state';
+import { PressableScale } from '@/components/pressable-scale';
 import { divisionForBook } from '@/constants/bible-art';
 import { fonts } from '@/constants/fonts';
 import { formatRelativeRead, formatReadCount } from '@/lib/bible-format';
@@ -51,7 +52,8 @@ export function BookRow({ book, progress, onPress }: BookRowProps) {
   );
 
   return (
-    <Pressable
+    <PressableScale
+      active={!hasGlass}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress(book);
@@ -61,7 +63,7 @@ export function BookRow({ book, progress, onPress }: BookRowProps) {
       ) : (
         <View style={[styles.row, { backgroundColor: theme.fallback }]}>{body}</View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
