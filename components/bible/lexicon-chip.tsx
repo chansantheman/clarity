@@ -19,8 +19,27 @@ import { rarityOf, type LexiconEntry, type Rarity, type SuitId } from '@/lib/lex
  */
 
 /** The one new colour in the plan: a violet between the accent blue and the
- * warn orange, so the four tiers read as a ramp rather than four unrelated hues. */
+ * warn orange, so the four tiers read as a ramp rather than four unrelated hues.
+ * It is a COLLECTION colour — it appears on dots and chips, never in scripture. */
 export const RARE_VIOLET = '#7B5CF0';
+
+/**
+ * What a marked word turns in the text, and what it flashes through on the way.
+ *
+ * Deliberately ONE colour for every marked word rather than the four-tier ramp.
+ * While reading, the only thing worth saying is *this word is worth something*;
+ * which tier it is belongs on the chip and in the collection, where there is
+ * room to care. A page that colour-codes rarity mid-verse is a page arguing with
+ * the verse.
+ *
+ * `ink` is the existing warn gold — treasure, not warning; it is the same token
+ * the Singular tier already uses. `hot` is the plan's second new hex: a deeper,
+ * more saturated orange, chosen because it has to read as MORE intense than the
+ * gold on a white page as well as a black one, and going lighter only works on
+ * one of them.
+ */
+export const LEXICON_INK = { light: '#FF9F0A', dark: '#FF9F0A' } as const;
+export const LEXICON_HOT = '#FF6A00';
 
 export const SUIT_ICON: Record<SuitId, LucideIcon> = {
   name: UsersRound,

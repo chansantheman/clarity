@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BibleControls } from '@/components/session/bible-controls';
 import { ChapterCompleteSheet } from '@/components/session/chapter-complete-sheet';
 import { DiscoveryChip } from '@/components/session/discovery-chip';
-import { rarityColor } from '@/components/bible/lexicon-chip';
+import { LEXICON_HOT, LEXICON_INK } from '@/components/bible/lexicon-chip';
 import type { WordAccent } from '@/components/session/teleprompter';
 import { ReadingSession, type WriteResult } from '@/components/session/reading-session';
 import { VerseReference } from '@/components/session/verse-reference';
@@ -98,13 +98,17 @@ export default function BibleChapterScreen() {
    * special enough to interrupt a page — and in a genealogy like Genesis 10,
    * colouring every entry would leave almost nothing uncoloured, which is no
    * emphasis at all.
+   *
+   * All of them take the SAME gold. Which tier a word is belongs on the chip
+   * and in the collection; mid-verse, the only thing worth saying is that it is
+   * worth something.
    */
   const wordAccents = useMemo(() => {
     const map = new Map<number, WordAccent>();
     for (const [index, entry] of discovery.hits) {
       const rarity = rarityOf(entry.occurrences);
       if (rarity === 'rare' || rarity === 'singular') {
-        map.set(index, { color: rarityColor(rarity, scheme) });
+        map.set(index, { color: LEXICON_INK[scheme], hot: LEXICON_HOT });
       }
     }
     return map;

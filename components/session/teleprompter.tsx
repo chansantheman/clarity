@@ -41,15 +41,19 @@ export type TeleprompterColors = {
 
 /**
  * A word that is not merely spoken but *worth something* — a Rare or Singular
- * lexicon entry. Scripture sessions supply these; practice sessions supply
- * none, and pay nothing for the feature.
+ * lexicon entry.
  *
  * The reward lands on the TEXT rather than beside it. A chip in the corner
  * announces a find; the word going gold in the middle of the verse you are
  * reading makes the verse itself the thing that changed, which is what
  * `docs/plan/06-design-philosophy.md` §4 means by "the text is the interface".
+ *
+ * **The colour arrives only AFTER the word is spoken.** While a word is the
+ * live one it is the same blue it has always been — the reading experience is
+ * untouched, and the gold is unambiguously a reward for having said it rather
+ * than a hint that something is coming.
  */
-export type WordAccent = { color: string };
+export type WordAccent = { color: string; hot: string };
 
 /** Ignition, then settle. Short enough to land while the word is still under
  * the reader's eye. */
@@ -98,32 +102,42 @@ function LiveWord({
  */
 function AccentedWord({
   word,
-  color,
-  hot,
+  accent,
+  from,
   flare,
 }: {
   word: string;
-  color: string;
-  hot: string;
+  accent: WordAccent;
+  /** The colour the word already was — the ordinary spoken blue. */
+  from: string;
   flare: SharedValue<number> | null;
 }) {
-  if (!flare) return <Text style={{ color }}>{word}</Text>;
-  return <FlaringWord word={word} color={color} hot={hot} flare={flare} />;
+  if (!flare) return <Text style={{ color: accent.color }}>{word}</Text>;
+  return <FlaringWord word={word} accent={accent} from={from} flare={flare} />;
 }
 
+/**
+ * The word igniting.
+ *
+ * It travels blue → hot → gold and STAYS gold, so the animation is the moment
+ * of earning it rather than a decoration that resets. Colour, not scale: a
+ * nested `<Text>` inside a paragraph is an attributed-string fragment with no
+ * view of its own and cannot be transformed. The scale bounce lives on the
+ * discovery chip, where there is a real view.
+ */
 function FlaringWord({
   word,
-  color,
-  hot,
+  accent,
+  from,
   flare,
 }: {
   word: string;
-  color: string;
-  hot: string;
+  accent: WordAccent;
+  from: string;
   flare: SharedValue<number>;
 }) {
   const style = useAnimatedStyle(() => ({
-    color: interpolateColor(flare.value, [0, 1], [color, hot]),
+    color: interpolateColor(flare.value, [0, 1, 2], [from, accent.hot, accent.color]),
   }));
   return <Animated.Text style={style}>{word}</Animated.Text>;
 }
@@ -143,7 +157,6 @@ function renderRange(
   end: number,
   baseColor: string,
   accents: ReadonlyMap<number, WordAccent> | undefined,
-  hot: string,
   flareIndex: number | null,
   flare: SharedValue<number>,
   trailingSpace: boolean,
@@ -182,8 +195,8 @@ function renderRange(
       <AccentedWord
         key={`a${i}`}
         word={words[i] + (i + 1 < end ? ' ' : tail)}
-        color={accent.color}
-        hot={hot}
+        accent={accent}
+        from={baseColor}
         flare={flareIndex === i ? flare : null}
       />,
     );
@@ -281,10 +294,9 @@ const ActiveParagraph = memo(function ActiveParagraph({
   // Accents apply to what has been READ, never to what is coming. A page
   // speckled with gold ahead of you telegraphs the finds and competes with the
   // text; the colour arriving as you reach the word is the whole effect.
-  const completed = renderRange(words, p.start, sentenceStart, colors.dimmed, accents, colors.foreground, flareIndex, flare, true);
-  const spoken = renderRange(words, sentenceStart, spokenEndClamped, colors.accent, accents, colors.foreground, flareIndex, flare, true);
+  const completed = renderRange(words, p.start, sentenceStart, colors.dimmed, accents, flareIndex, flare, true);
+  const spoken = renderRange(words, sentenceStart, spokenEndClamped, colors.accent, accents, flareIndex, flare, true);
   const rest = restStart < p.end ? words.slice(restStart, p.end).join(' ') : '';
-  const currentAccent = hasCurrent ? accents?.get(currentWordIndex) : undefined;
 
   return (
     <Text
@@ -297,12 +309,12 @@ const ActiveParagraph = memo(function ActiveParagraph({
       {completed}
       {spoken}
       {currentWord != null ? (
+        // The live word is untouched. Whatever it is worth, while you are
+        // saying it, it is just the word you are saying.
         <LiveWord
           word={currentWord}
-          // An accented word arrives at full strength instead of fading up:
-          // "here is one" has to read the instant you reach it.
-          accent={currentAccent?.color ?? colors.accent}
-          accentFaded={currentAccent?.color ?? colors.accentFaded}
+          accent={colors.accent}
+          accentFaded={colors.accentFaded}
           progress={wordProgress}
         />
       ) : null}
@@ -342,10 +354,11 @@ export const Teleprompter = memo(function Teleprompter({
 
   useEffect(() => {
     if (flareIndex == null) return;
+    // 0 = the blue it already was · 1 = hot · 2 = the gold it settles into.
     flare.value = 0;
     flare.value = withSequence(
       withTiming(1, { duration: FLARE_IN_MS, easing: EASE, reduceMotion: REDUCE }),
-      withTiming(0, { duration: FLARE_OUT_MS, easing: EASE, reduceMotion: REDUCE }),
+      withTiming(2, { duration: FLARE_OUT_MS, easing: EASE, reduceMotion: REDUCE }),
     );
   }, [flare, flareIndex]);
   const scrollRef = useRef<ScrollView>(null);
