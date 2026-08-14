@@ -18,6 +18,7 @@ import { fonts } from '@/constants/fonts';
 import { BOOKS, type BookMeta } from '@/lib/bible/canon';
 import { formatReadCount } from '@/lib/bible-format';
 import { formatRef, parseChapterPassageId, type BibleRef } from '@/lib/bible/ref';
+import { useTranslation } from '@/hooks/use-app-settings';
 import { useBibleProgress } from '@/hooks/use-bible-progress';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useSessionRecords, useDerivedStats } from '@/hooks/use-session-history';
@@ -36,7 +37,11 @@ export default function BibleScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
   const [testament, setTestament] = useState(0);
-  const { getChapter, getBook } = useBibleProgress();
+  // The active translation is a setting, so switching it in Settings re-derives
+  // this whole screen — the coverage rings, the resume card, and the book rows
+  // all read the same code rather than one of them staying on the old canon.
+  const code = useTranslation();
+  const { getChapter, getBook } = useBibleProgress(code);
   const records = useSessionRecords();
   const stats = useDerivedStats();
 
@@ -44,8 +49,8 @@ export default function BibleScreen() {
     const latest = [...records]
       .reverse()
       .map((record) => (record.mode === 'scripture' && record.passageId ? parseChapterPassageId(record.passageId) : null))
-      .find((ref): ref is BibleRef => ref != null);
-    const ref = latest ?? { code: 'KJV' as const, book: 1, chapter: 1 };
+      .find((ref): ref is BibleRef => ref != null && ref.code === code);
+    const ref = latest ?? { code, book: 1, chapter: 1 };
     const progress = getChapter(ref);
     const book = BOOKS[ref.book - 1];
     const nextVerse = progress.furthestVerse > 0 && progress.furthestVerse < progress.verseCount
@@ -60,7 +65,7 @@ export default function BibleScreen() {
       progress: progress.percent,
       nextVerse,
     };
-  }, [getChapter, records]);
+  }, [code, getChapter, records]);
 
   const books = testament === 0 ? BOOKS.filter((book) => book.testament === 'old') : BOOKS.filter((book) => book.testament === 'new');
   const divisions = BIBLE_DIVISIONS.filter((division) => books.some((book) => book.id >= division.start && book.id <= division.end));

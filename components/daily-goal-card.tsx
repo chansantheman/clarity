@@ -63,6 +63,12 @@ const THEME = {
 export type DailyGoalCardProps = {
   /** Goal completion, 0–100. */
   percent: number;
+  /** The denominator, spelled out — "20 min", "3 chapters". Shown instead of a
+   * bare "Daily Goal" because a percentage with no visible target is exactly
+   * the mystery `docs/plan/06-design-philosophy.md` §4 rules out. */
+  goalLabel?: string;
+  /** Label on the primary button. Defaults to the scripture CTA. */
+  actionLabel?: string;
   onStartPractice: () => void;
 };
 
@@ -107,7 +113,12 @@ function Tick({
   );
 }
 
-export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) {
+export function DailyGoalCard({
+  percent,
+  goalLabel,
+  actionLabel = 'Start Speaking',
+  onStartPractice,
+}: DailyGoalCardProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = THEME[scheme];
   const colors = palette[scheme];
@@ -130,7 +141,7 @@ export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) 
   const buttonContent = (
     <>
       <Mic size={22} color={theme.buttonLabel} fill={theme.buttonLabel} />
-      <Text style={[styles.buttonLabel, { color: theme.buttonLabel }]}>Start Practicing</Text>
+      <Text style={[styles.buttonLabel, { color: theme.buttonLabel }]}>{actionLabel}</Text>
     </>
   );
 
@@ -164,7 +175,9 @@ export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) 
           ))}
         </Svg>
         <View style={styles.gaugeCenter} pointerEvents="none">
-          <Text style={[styles.caption, { color: theme.secondary }]}>Daily Goal</Text>
+          <Text style={[styles.caption, { color: theme.secondary }]}>
+            {goalLabel ? `${goalLabel} today` : 'Daily Goal'}
+          </Text>
           <AnimatedRoundedNumber
             text={`${clamped}%`}
             value={clamped}

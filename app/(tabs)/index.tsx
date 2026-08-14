@@ -1,27 +1,38 @@
 import { router } from 'expo-router';
-import { TrendingUp } from 'lucide-react-native';
+import { BookOpen, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChapterHistoryRow } from '@/components/bible/chapter-history-row';
+import { ScriptureProgressCard } from '@/components/bible/scripture-progress-card';
 import { DailyGoalCard } from '@/components/daily-goal-card';
 import { EmptyStateCard } from '@/components/empty-state-card';
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
-import { PassageCarousel } from '@/components/passage-carousel';
+import { PassageCarousel, type PassageItem } from '@/components/passage-carousel';
 import { ProgressCard } from '@/components/progress-card';
 import { IntroReveal } from '@/components/splash';
 import { WeeklyProgress } from '@/components/weekly-progress';
 import { WordsToMaster } from '@/components/words-to-master';
+import { divisionForBook } from '@/constants/bible-art';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
-import { PASSAGES } from '@/constants/passages';
+import { sessionColors } from '@/constants/session-theme';
+import { useAppSettings, useDailyGoal } from '@/hooks/use-app-settings';
+import { useBibleRollup } from '@/hooks/use-bible-progress';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useSessionRecords, useDerivedStats, useWords } from '@/hooks/use-session-history';
 import { useNow } from '@/hooks/use-now';
 import { useSpeakingSummary } from '@/hooks/use-speaking-summary';
-import { totals } from '@/lib/stats';
+import { TOTAL_CHAPTERS } from '@/lib/bible/canon';
+import { formatChapterRef, formatRef, type BibleRef } from '@/lib/bible/ref';
+import { recentChapters, scriptureCompletions, testamentProgress } from '@/lib/bible/rollup';
+import { upNext, type UpNextItem } from '@/lib/bible/up-next';
+import { formatChapterDuration, formatRelativeRead } from '@/lib/bible-format';
+import { formatGoal } from '@/lib/settings';
+import { recordsBetween, recordsSince, startOfLocalDayOffset, totals, WINDOW_DAYS } from '@/lib/stats';
 
 /** Takes `now` from the shared clock so it refreshes on foreground instead of
  * being frozen at whatever hour the screen first mounted. */
@@ -33,6 +44,28 @@ function greeting(now: number) {
   return 'Good Evening';
 }
 
+/**
+ * The carousel's second line. It carries a non-duration string for the
+ * `unfinished` pick, which is fine — `PassageItem.duration` is typed `string`
+ * and documented as a display string, not a measurement.
+ */
+function detailFor(item: UpNextItem): string {
+  if (item.kind === 'unfinished' && item.words > 0) {
+    return `${Math.round((1 - item.wordsLeft / item.words) * 100)}% done`;
+  }
+  if (item.kind === 'continue' && item.wordsLeft < item.words) {
+    return `${formatChapterDuration(item.wordsLeft)} left`;
+  }
+  return formatChapterDuration(item.words);
+}
+
+function openChapter(ref: BibleRef, from?: number) {
+  // The destination route owns the database fetch and its unavailable-client
+  // state, so navigation stays safe on a build without ExpoSQLite.
+  const query = from != null ? `?from=${from}` : '';
+  router.push(`/session/chapter/${formatRef(ref)}${query}` as never);
+}
+
 export default function HomeScreen() {
   // The launch route: its mark is what EAS Observe records as the app's TTI.
   // History comes from the synchronous store, so the first render is the
@@ -41,17 +74,62 @@ export default function HomeScreen() {
 
   const onScroll = useMinimizeOnScroll();
   const insets = useSafeAreaInsets();
-  const dark = useColorScheme() === 'dark';
-  const colors = dark ? palette.dark : palette.light;
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const dark = scheme === 'dark';
+  const colors = palette[scheme];
+  const accent = sessionColors[scheme].accent;
 
   const now = useNow();
   const stats = useDerivedStats();
   const records = useSessionRecords();
+  const goal = useDailyGoal();
+  const { translation } = useAppSettings();
+  const rollup = useBibleRollup(translation);
   // The same rolling-7-day figures Analytics leads with, so the two tabs can
   // never disagree about this week.
   const summary = useSpeakingSummary();
   const percent = Math.round(stats.todayProgress * 100);
-  const startPractice = () => router.push('/practice');
+
+  // --- Up next ---------------------------------------------------------------
+  // Four chapters chosen from real coverage. The carousel takes `PassageItem`
+  // unchanged; a chapter already fits that shape, so nothing about the
+  // component had to move to point it at scripture instead of PASSAGES.
+  const upNextItems = useMemo(() => upNext(rollup, translation), [rollup, translation]);
+  const carousel = useMemo<PassageItem[]>(
+    () =>
+      upNextItems.map((item) => ({
+        id: formatRef(item.ref),
+        title: item.title,
+        duration: detailFor(item),
+        artwork: divisionForBook(item.ref.book).artwork,
+      })),
+    [upNextItems],
+  );
+  const resume = upNextItems[0];
+
+  const startSpeaking = () => {
+    if (resume) openChapter(resume.ref, resume.fromVerse);
+    else router.push('/bible');
+  };
+
+  // --- Recently spoken -------------------------------------------------------
+  const recent = useMemo(() => recentChapters(rollup, 3), [rollup]);
+
+  // --- Whole-Bible progress --------------------------------------------------
+  const testaments = useMemo(() => testamentProgress(rollup), [rollup]);
+  // Chapters spoken this week against the week before, on the same
+  // calendar-aligned window `speakingSummary` uses — so the two "this week"
+  // badges on this screen describe the same seven days.
+  const chapterDelta = useMemo(() => {
+    const weekStart = startOfLocalDayOffset(now, -(WINDOW_DAYS - 1));
+    const priorStart = startOfLocalDayOffset(weekStart, -WINDOW_DAYS);
+    const prior = recordsBetween(records, priorStart, weekStart);
+    if (prior.length === 0) return null;
+    return (
+      scriptureCompletions(recordsSince(records, weekStart), translation)
+      - scriptureCompletions(prior, translation)
+    );
+  }, [now, records, translation]);
 
   // Progress + trouble words are derived only from real history — never demo
   // data. With nothing recorded yet, `progress` is null and the section shows
@@ -70,6 +148,8 @@ export default function HomeScreen() {
   // improving. `challengingWords` on a record only ever held a lossy top-5, so it
   // could not tell a word the user has since mastered from one they still miss.
   const { toMaster } = useWords(5);
+
+  const subtitleColor = dark ? '#9E9EA6' : '#77777E';
 
   return (
     <Animated.ScrollView
@@ -97,27 +177,88 @@ export default function HomeScreen() {
         <WeeklyProgress todayProgress={stats.todayProgress} history={stats.weeklyHistory} />
       </IntroReveal>
       <IntroReveal order={2} fade={false}>
-        <DailyGoalCard percent={percent} onStartPractice={startPractice} />
+        <DailyGoalCard
+          percent={percent}
+          goalLabel={formatGoal(goal)}
+          onStartPractice={startSpeaking}
+        />
       </IntroReveal>
+
       <IntroReveal order={3}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>For you</Text>
-        <Text style={[styles.sectionSubtitle, { color: dark ? '#9E9EA6' : '#77777E' }]}>
-          Sharpen your speaking with these passages
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Up next</Text>
+        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
+          Where you left off, and what&apos;s next
         </Text>
       </IntroReveal>
       <IntroReveal order={4} fade={false}>
         <PassageCarousel
-          items={PASSAGES}
-          onStart={(item) => router.push(`/session/${item.id}`)}
+          items={carousel}
+          onStart={(item) => {
+            const target = upNextItems.find((candidate) => formatRef(candidate.ref) === item.id);
+            if (target) openChapter(target.ref, target.fromVerse);
+          }}
         />
       </IntroReveal>
+
       <IntroReveal order={5}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Your progress</Text>
-        <Text style={[styles.sectionSubtitle, { color: dark ? '#9E9EA6' : '#77777E' }]}>
-          Where your speaking stands right now
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Recently spoken</Text>
+        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
+          The last chapters you read aloud
         </Text>
       </IntroReveal>
       <IntroReveal order={6} fade={false} style={styles.sectionCard}>
+        {recent.length > 0 ? (
+          <>
+            {recent.map((chapter) => (
+              <ChapterHistoryRow
+                key={formatRef(chapter.ref)}
+                chapterRef={chapter.ref}
+                title={formatChapterRef(chapter.ref)}
+                meta={[
+                  formatRelativeRead(chapter.lastReadAt, now),
+                  `${Math.max(1, Math.round(chapter.totalMs / 60_000))} min`,
+                  `${Math.round(chapter.percent * 100)}%`,
+                ].join(' · ')}
+                percent={chapter.percent}
+                complete={chapter.complete}
+                onPress={(ref) => openChapter(ref)}
+              />
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/bible')}
+              hitSlop={8}
+              style={styles.seeAllWrap}>
+              <Text style={[styles.seeAll, { color: accent }]}>See all</Text>
+            </Pressable>
+          </>
+        ) : (
+          <EmptyStateCard
+            icon={BookOpen}
+            title="Nothing spoken yet"
+            subtitle="Read a chapter aloud and it'll show up here."
+          />
+        )}
+      </IntroReveal>
+
+      <IntroReveal order={7}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Your progress</Text>
+        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
+          How much scripture you&apos;ve spoken, and how your speaking stands
+        </Text>
+      </IntroReveal>
+      <IntroReveal order={8} fade={false} style={styles.sectionCard}>
+        <ScriptureProgressCard
+          chaptersComplete={rollup.overall.chaptersComplete}
+          totalChapters={TOTAL_CHAPTERS}
+          versesRead={rollup.overall.versesRead}
+          minutes={rollup.overall.totalMs / 60_000}
+          oldPercent={testaments.old.percent}
+          newPercent={testaments.new.percent}
+          weekDelta={chapterDelta}
+        />
+      </IntroReveal>
+      <IntroReveal order={9} fade={false} style={styles.sectionCard}>
         {progress ? (
           <ProgressCard
             {...progress}
@@ -132,16 +273,17 @@ export default function HomeScreen() {
           />
         )}
       </IntroReveal>
+
       {toMaster.length > 0 && (
         <>
-          <IntroReveal order={7}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Words to master</Text>
-            <Text style={[styles.sectionSubtitle, { color: dark ? '#9E9EA6' : '#77777E' }]}>
-              The ones that trip you up most often
+          <IntroReveal order={10}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Hard to say</Text>
+            <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
+              Names and words that keep tripping you
             </Text>
           </IntroReveal>
-          <IntroReveal order={8} fade={false} style={styles.sectionCard}>
-            <WordsToMaster words={toMaster} onPracticeAll={startPractice} />
+          <IntroReveal order={11} fade={false} style={styles.sectionCard}>
+            <WordsToMaster words={toMaster} onPracticeAll={() => router.push('/practice')} />
           </IntroReveal>
         </>
       )}
@@ -176,5 +318,13 @@ const styles = StyleSheet.create({
   // Breathing room between a section's title/description block and its card.
   sectionCard: {
     marginTop: 12,
+  },
+  seeAllWrap: {
+    alignSelf: 'flex-end',
+    marginTop: 12,
+  },
+  seeAll: {
+    fontSize: 15,
+    fontFamily: fonts.semibold,
   },
 });

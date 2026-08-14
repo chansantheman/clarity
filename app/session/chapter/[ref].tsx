@@ -14,6 +14,7 @@ import { formatRef, type BibleRef, parseRef } from '@/lib/bible/ref';
 import { getChapter as fetchChapter, type VerseRow } from '@/lib/bible/queries';
 import { bibleProgressStore } from '@/services/bible-progress';
 import { BibleDatabaseUnavailableError } from '@/services/bible-db';
+import { useAppSettings } from '@/hooks/use-app-settings';
 import { useBibleProgress } from '@/hooks/use-bible-progress';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import type { SessionEndedReason } from '@/types/history';
@@ -34,6 +35,7 @@ export default function BibleChapterScreen() {
   const fromVerse = Number.isFinite(parsedFrom) ? Math.max(1, parsedFrom) : undefined;
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
+  const { autoContinue } = useAppSettings();
   const [rows, setRows] = useState<VerseRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
@@ -166,6 +168,7 @@ export default function BibleChapterScreen() {
           onFinish={handlers.onStop}
           onDismiss={handlers.onErrorDismiss}
           onContinue={handlers.onContinue}
+          autoAdvance={autoContinue}
         />
       )}
     />

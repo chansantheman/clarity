@@ -9,6 +9,7 @@ import { SessionTopBar } from '@/components/session/session-top-bar';
 import { Teleprompter, type TeleprompterColors } from '@/components/session/teleprompter';
 import { palette } from '@/constants/colors';
 import { sessionColors, TELEPROMPTER_TEXT_SIZES } from '@/constants/session-theme';
+import { useAppSettings } from '@/hooks/use-app-settings';
 import { usePracticeSession, type PracticeSession } from '@/hooks/use-practice-session';
 import { useSessionCheckpoint } from '@/hooks/use-session-checkpoint';
 import { tokenizePassage } from '@/lib/passage-text';
@@ -63,11 +64,15 @@ export function ReadingSession({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { setResult, retryToken } = useSessionContext();
+  const { teleprompterSizeIndex: defaultSizeIndex } = useAppSettings();
 
   const session = usePracticeSession(passage);
   const tokenized = useMemo(() => tokenizePassage(passage.text), [passage.text]);
 
-  const [sizeIndex, setSizeIndex] = useState(1);
+  // Seeded from Settings, then owned by the session: the `Aa` button still
+  // cycles it mid-read without writing the preference back, so a one-off
+  // adjustment for a dim room doesn't silently become the new default.
+  const [sizeIndex, setSizeIndex] = useState(defaultSizeIndex);
   const fontSize = TELEPROMPTER_TEXT_SIZES[sizeIndex];
 
   const sessionRef = useRef(session);

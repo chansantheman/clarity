@@ -27,6 +27,9 @@ export type BibleControlsProps = {
   onFinish: () => void;
   onDismiss: () => void;
   onContinue: () => void;
+  /** When false the finished pill waits for a tap instead of rolling on after
+   * three seconds, and the countdown hairline is not drawn. Settings owns it. */
+  autoAdvance?: boolean;
 };
 
 export function BibleControls({
@@ -41,6 +44,7 @@ export function BibleControls({
   onFinish,
   onDismiss,
   onContinue,
+  autoAdvance = true,
 }: BibleControlsProps) {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -68,12 +72,12 @@ export function BibleControls({
 
   useEffect(() => {
     cancelAutoContinue();
-    if (status !== 'done') return;
+    if (status !== 'done' || !autoAdvance) return;
     autoContinue.value = 0;
     autoContinue.value = withTiming(1, { duration: 3000, easing: Easing.linear, reduceMotion: ReduceMotion.System });
     timerRef.current = setTimeout(onContinue, 3000);
     return cancelAutoContinue;
-  }, [autoContinue, onContinue, status]);
+  }, [autoAdvance, autoContinue, onContinue, status]);
 
   const hairlineStyle = useAnimatedStyle(() => ({ width: `${autoContinue.value * 100}%` }));
   const progressStyle = useAnimatedStyle(() => ({ width: `${hairline.value * 100}%` }));

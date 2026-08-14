@@ -40,6 +40,13 @@ export const META_KEY = {
   migratedPassagesV1: 'meta/migratedPassagesV1',
   dailyGoalMinutes: 'meta/dailyGoalMinutes',
   weeklyGoalMinutes: 'meta/weeklyGoalMinutes',
+  /** 'minutes' | 'chapters' — which unit the daily goal is counted in. */
+  goalUnit: 'meta/goalUnit',
+  dailyGoalChapters: 'meta/dailyGoalChapters',
+  /** Index into TELEPROMPTER_TEXT_SIZES a reading session opens at. */
+  teleprompterSize: 'meta/teleprompterSize',
+  /** Whether a finished chapter auto-advances to the next one. */
+  autoContinue: 'meta/autoContinue',
   wordQuarantineCursor: 'meta/wordQuarantineCursor',
   passageQuarantineCursor: 'meta/passageQuarantineCursor',
   /** Active TranslationCode; absent means the bundled default. */

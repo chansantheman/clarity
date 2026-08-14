@@ -13,6 +13,7 @@ import {
 import { getRecords, getWordStats, subscribe } from '@/services/session-history';
 import type { SessionRecord, SkillProfile, WordStat } from '@/types/history';
 
+import { useDailyGoal } from './use-app-settings';
 import { useNow } from './use-now';
 
 /** All persisted session records, oldest first; re-renders on every save. */
@@ -36,18 +37,20 @@ export type DerivedStats = {
 
 /** Home/Practice-facing stats derived from the record store. `now` comes from the
  * shared clock, so these advance at midnight instead of freezing until the next
- * save. */
+ * save; the goal comes from settings, so changing it moves the ring immediately
+ * without touching a single stored record. */
 export function useDerivedStats(): DerivedStats {
   const records = useSessionRecords();
   const now = useNow();
+  const goal = useDailyGoal();
   return useMemo(
     () => ({
       streak: streak(records, now),
-      todayProgress: todayProgress(records, now),
-      weeklyHistory: weeklyHistory(records, now),
+      todayProgress: todayProgress(records, now, goal),
+      weeklyHistory: weeklyHistory(records, now, goal),
       skillProfile: skillProfile(records),
     }),
-    [records, now],
+    [records, now, goal],
   );
 }
 

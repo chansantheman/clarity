@@ -5,9 +5,11 @@
  *   bun scripts/test-bible.ts
  */
 
-import { parseRef, formatRef, chapterPassageId, parseChapterPassageId, formatChapterRef, formatVerseRef } from '../lib/bible/ref';
-import { bibleRollup } from '../lib/bible/rollup';
-import type { SessionRecord } from '../types/history';
+import { parseRef, formatRef, chapterPassageId, parseChapterPassageId, formatChapterRef, formatVerseRef, type BibleRef } from '../lib/bible/ref';
+import { bibleRollup, recentChapters, scriptureCompletions, testamentProgress } from '../lib/bible/rollup';
+import { firstUnfinished, nextRef, upNext } from '../lib/bible/up-next';
+import { CHAPTER_STATS } from '../lib/bible/chapter-stats.generated';
+import type { SessionEndedReason, SessionRecord } from '../types/history';
 import { parseChapterProgress, withVerseRead, withFurthest, isVerseRead, versesRead, percentComplete, isChapterComplete, chapterKey, parseChapterKey } from '../lib/bible/progress-schema';
 import { createBibleProgressStore } from '../lib/bible/progress-store';
 import { buildChapterPassage, verseBankThreshold, verseIndexAt, verseRefAt } from '../lib/bible/chapter-passage';
@@ -34,6 +36,55 @@ function assertEq<T>(actual: T, expected: T, label: string) {
 
 function section(name: string) {
   console.log(`\n== ${name}`);
+}
+
+/** Coverage for a chapter with every verse banked — the storage-level meaning
+ * of "complete". Built from the generated verse counts so it stays true if the
+ * database is ever rebuilt. */
+function fullChapter(ref: BibleRef) {
+  const verseCount = CHAPTER_STATS[ref.code][ref.book - 1][ref.chapter - 1][0];
+  let progress = { v: 1, f: verseCount, r: '' };
+  for (let verse = 1; verse <= verseCount; verse += 1) progress = withVerseRead(progress, verse);
+  return progress;
+}
+
+function scriptureRecord({
+  id,
+  seq,
+  completedAt,
+  ref,
+  endedReason = 'completed',
+  durationMs = 60_000,
+}: {
+  id: string;
+  seq: number;
+  completedAt: number;
+  ref: BibleRef;
+  endedReason?: SessionEndedReason;
+  durationMs?: number;
+}): SessionRecord {
+  return {
+    v: 2,
+    id,
+    seq,
+    completedAt,
+    tzOffsetMinutes: 0,
+    mode: 'scripture',
+    endedReason,
+    passageId: chapterPassageId(ref),
+    durationMs,
+    accuracy: 0,
+    fluency: 0,
+    completeness: 0,
+    intonation: 0,
+    paceWpm: 0,
+    targetWpm: 130,
+    fillerCount: 0,
+    spokenWords: 10,
+    source: 'live',
+    wordCounts: { good: 0, mispronounced: 0, omitted: 0, inserted: 0 },
+    challengingWords: [],
+  };
 }
 
 section('BibleRef parse and format');
@@ -285,6 +336,120 @@ section('chapter-passage: tokenize tracking');
   assertEq(longFixture.verses.length, 176, '176-verse fixture maps every verse');
   assertEq(longFixture.verses[175].wordEnd, 352, 'long fixture offsets remain contiguous');
   assertEq(verseIndexAt(longFixture, 351), 175, 'long fixture final word maps correctly');
+}
+
+section('rollup: recent, completions, testaments');
+{
+  const chapterOne = { code: 'KJV' as const, book: 1, chapter: 1 };
+  const chapterTwo = { code: 'KJV' as const, book: 1, chapter: 2 };
+  const john = { code: 'KJV' as const, book: 43, chapter: 1 };
+
+  const progressMap = new Map([
+    [chapterKey(chapterOne), fullChapter(chapterOne)],
+    [chapterKey(chapterTwo), withVerseRead({ v: 1, f: 3, r: '' }, 3)],
+  ]);
+
+  const rollup = bibleRollup(
+    [
+      scriptureRecord({ id: 'one', seq: 1, completedAt: 1_000, ref: chapterOne }),
+      scriptureRecord({ id: 'two', seq: 2, completedAt: 5_000, ref: chapterTwo, endedReason: 'abandoned' }),
+      scriptureRecord({ id: 'john', seq: 3, completedAt: 9_000, ref: john }),
+      scriptureRecord({ id: 'bsb', seq: 4, completedAt: 11_000, ref: { code: 'BSB', book: 1, chapter: 1 } }),
+    ],
+    progressMap,
+    'KJV',
+  );
+
+  const recent = recentChapters(rollup, 3);
+  assertEq(recent.length, 3, 'three most recent chapters');
+  assertEq(recent[0].ref.book, 43, 'newest first');
+  assertEq(recent[2].ref.chapter, 1, 'oldest last');
+  assertEq(recentChapters(rollup, 0).length, 0, 'a zero limit returns nothing');
+
+  assertEq(
+    scriptureCompletions(
+      [
+        scriptureRecord({ id: 'a', seq: 1, completedAt: 1, ref: chapterOne }),
+        scriptureRecord({ id: 'b', seq: 2, completedAt: 2, ref: chapterOne, endedReason: 'abandoned' }),
+        scriptureRecord({ id: 'c', seq: 3, completedAt: 3, ref: { code: 'BSB', book: 1, chapter: 1 } }),
+      ],
+      'KJV',
+    ),
+    1,
+    'only completed KJV scripture readings count',
+  );
+
+  const testaments = testamentProgress(rollup);
+  assertEq(testaments.old.total, 929, 'Old Testament has 929 chapters');
+  assertEq(testaments.new.total, 260, 'New Testament has 260 chapters');
+  assertEq(testaments.old.total + testaments.new.total, 1189, 'the two halves are the whole canon');
+  assertEq(testaments.old.complete, 1, 'one Old Testament chapter is complete');
+  assert(testaments.new.percent === 0, 'nothing complete in the New Testament yet');
+}
+
+section('up next: the four picks');
+{
+  const code = 'KJV' as const;
+  const empty = bibleRollup([], new Map(), code);
+  const fresh = upNext(empty, code);
+  assertEq(fresh[0].kind, 'continue', 'a fresh install continues at the beginning');
+  assertEq(fresh[0].title, 'Genesis 1', 'which is Genesis 1');
+  assertEq(fresh[0].fromVerse, undefined, 'with nothing to resume from');
+  assertEq(fresh[1].title, 'Genesis 2', 'next is the chapter after it');
+  assert(
+    fresh.every((item, index) => fresh.findIndex((other) => other.title === item.title) === index),
+    'no chapter appears twice',
+  );
+  assert(fresh[0].wordsLeft === fresh[0].words, 'an untouched chapter has all its words left');
+
+  // Genesis 1 finished, Genesis 3 part-read: continue must skip the finished
+  // one, and the part-read chapter must resume at the verse after the frontier.
+  const genesisOne = { code, book: 1, chapter: 1 };
+  const genesisThree = { code, book: 1, chapter: 3 };
+  const progressMap = new Map([
+    [chapterKey(genesisOne), fullChapter(genesisOne)],
+    [chapterKey(genesisThree), withVerseRead({ v: 1, f: 2, r: '' }, 1)],
+  ]);
+  const rollup = bibleRollup(
+    [
+      scriptureRecord({ id: 'g1', seq: 1, completedAt: 1_000, ref: genesisOne }),
+      scriptureRecord({ id: 'g3', seq: 2, completedAt: 2_000, ref: genesisThree, endedReason: 'abandoned' }),
+    ],
+    progressMap,
+    code,
+  );
+  const picks = upNext(rollup, code);
+  assertEq(picks[0].title, 'Genesis 3', 'continue is the part-read chapter');
+  assertEq(picks[0].fromVerse, 3, 'resuming at the verse after the frontier');
+  assert(picks[0].wordsLeft < picks[0].words, 'a part-read chapter has fewer words left');
+  assertEq(picks[1].title, 'Genesis 4', 'next skips forward, not back to Genesis 1');
+  assert(
+    picks.every((item) => item.title !== 'Genesis 1'),
+    'a completed chapter is never offered',
+  );
+
+  const short = picks.find((item) => item.kind === 'short');
+  assert(short != null, 'a short pick exists');
+  assert(
+    short!.words <= picks[1].words,
+    'the short pick is no longer than the next chapter',
+  );
+
+  // Genesis 1 complete and Genesis 3 abandoned, so the stale pick is Genesis 3
+  // — which is already the continue target, so it must be deduplicated away.
+  assertEq(
+    picks.filter((item) => item.kind === 'unfinished').length,
+    0,
+    'a stale chapter that is already the continue target is not repeated',
+  );
+
+  assertEq(nextRef({ code, book: 1, chapter: 50 })?.book, 2, 'Genesis 50 rolls into Exodus');
+  assertEq(nextRef({ code, book: 66, chapter: 22 }), null, 'Revelation 22 is the end');
+  assertEq(
+    firstUnfinished(empty, code, { code, book: 66, chapter: 22 })?.book,
+    66,
+    'a scan starting at the last chapter finds it',
+  );
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

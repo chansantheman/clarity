@@ -16,6 +16,7 @@ import { BOOKS } from '@/lib/bible/canon';
 import { CHAPTER_STATS } from '@/lib/bible/chapter-stats.generated';
 import { formatChapterDuration } from '@/lib/bible-format';
 import { formatRef, type BibleRef } from '@/lib/bible/ref';
+import { useTranslation } from '@/hooks/use-app-settings';
 import { useBibleProgress } from '@/hooks/use-bible-progress';
 
 export default function BibleBookScreen() {
@@ -26,18 +27,28 @@ export default function BibleBookScreen() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
   const [filter, setFilter] = useState(0);
-  const { getChapter, getBook } = useBibleProgress();
+  const code = useTranslation();
+  const { getChapter, getBook } = useBibleProgress(code);
   const bookProgress = getBook(book);
-  const stats = CHAPTER_STATS.KJV[book.id - 1] ?? [];
+  const stats = CHAPTER_STATS[code]?.[book.id - 1] ?? [];
 
   const chapters = useMemo(() => {
     return Array.from({ length: book.chapters }, (_, index) => {
       const chapter = index + 1;
-      const ref = { code: 'KJV' as const, book: book.id, chapter };
+      const ref = { code, book: book.id, chapter };
       const progress = getChapter(ref);
       return { chapter, ref, progress, stat: stats[index] };
     }).filter(({ progress }) => filter === 0 || (filter === 1 ? !progress.complete : progress.complete));
-  }, [book, filter, getChapter, stats]);
+  }, [book, code, filter, getChapter, stats]);
+
+  // Mean chapter length, not the sum. Summing every chapter's words and calling
+  // the result an "average" put "~294 min average" under Genesis — that is how
+  // long the whole book takes, and no chapter in it is close.
+  const averageDuration = useMemo(() => {
+    if (stats.length === 0) return `${book.chapters} chapters`;
+    const words = stats.reduce((sum, stat) => sum + stat[1], 0);
+    return `${formatChapterDuration(words / stats.length)} average`;
+  }, [book.chapters, stats]);
 
   const openChapter = (ref: BibleRef) => {
     // The destination route owns the database fetch and its unavailable-client
@@ -68,7 +79,7 @@ export default function BibleBookScreen() {
         <View style={styles.headerCopy}>
           <Text style={[styles.title, { color: colors.foreground }]}>{book.name}</Text>
           <Text style={[styles.subtitle, { color: scheme === 'dark' ? '#9E9EA6' : '#77777E' }]}>
-            {book.chapters} chapters · {bookProgress.complete} read · {formatChapterDuration(stats.reduce((sum, stat) => sum + stat[1], 0))} average
+            {book.chapters} chapters · {bookProgress.complete} read · {averageDuration}
           </Text>
         </View>
       </View>

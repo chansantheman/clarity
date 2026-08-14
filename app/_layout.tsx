@@ -92,12 +92,39 @@ function RootLayout() {
                   name="session"
                   options={{ presentation: 'fullScreenModal', headerShown: false }}
                 />
+                {/* The book browser draws its own back button and title inside
+                    the scroll view, so the native toolbar would only add a
+                    second header showing the route pattern. Unregistered
+                    routes inherit the Stack's default (a visible header titled
+                    with the route), which is what put "bible/[bookId]" above
+                    "Genesis" — the screen has to be declared to opt out. */}
+                <Stack.Screen name="bible/[bookId]" options={{ headerShown: false }} />
                 {/* Keeps its native header: a custom left-placed title and the
                     close button live in the stack toolbar (Stack.Toolbar inside
                     the route). The shared progressive blur lets the form scroll
                     beneath the toolbar without introducing a hard material edge. */}
                 <Stack.Screen
                   name="passage-editor"
+                  options={{
+                    presentation: 'modal',
+                    title: '',
+                    headerTransparent: true,
+                    headerShadowVisible: false,
+                    headerBlurEffect: 'none',
+                    headerBackground: () => (
+                      <ProgressiveBlur
+                        direction="top"
+                        tint={dark ? 'dark' : 'light'}
+                        style={{ flex: 1 }}
+                      />
+                    ),
+                  }}
+                />
+                {/* Settings mirrors passage-editor exactly: same modal
+                    presentation, same transparent toolbar, same progressive
+                    blur, so the two sheets in the app read as one pattern. */}
+                <Stack.Screen
+                  name="settings"
                   options={{
                     presentation: 'modal',
                     title: '',

@@ -1,4 +1,4 @@
-import { BOOKS, TOTAL_VERSES, type BookMeta, type TranslationCode } from './canon';
+import { BOOKS, TOTAL_VERSES, type BookMeta, type Testament, type TranslationCode } from './canon';
 import { CHAPTER_STATS } from './chapter-stats.generated';
 import { isChapterComplete, percentComplete, versesRead, type ChapterProgress } from './progress-schema';
 import { parseChapterKey } from './progress-schema';
@@ -174,5 +174,57 @@ export function bibleRollup(
     },
     lastRead,
   };
+}
+
+/**
+ * The chapters spoken most recently, newest first. A LOG, not a leaderboard —
+ * it carries no score, only when it happened and how far through it got.
+ *
+ * Chapters with coverage but no session record (imported progress, a crash
+ * before the record was written) are excluded: without a `lastReadAt` there is
+ * nothing honest to sort or date them by.
+ */
+export function recentChapters(rollup: BibleRollup, limit: number): ChapterRollup[] {
+  return [...rollup.byChapter.values()]
+    .filter((chapter) => chapter.lastReadAt != null)
+    .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))
+    .slice(0, Math.max(0, limit));
+}
+
+/** Straight-through chapter readings in `records` for one translation. Counts
+ * every completion, so a re-read counts again — this measures reading done in a
+ * window, not chapters newly unlocked. */
+export function scriptureCompletions(
+  records: readonly SessionRecord[],
+  code: TranslationCode,
+): number {
+  let count = 0;
+  for (const record of records) {
+    if (record.mode !== 'scripture' || record.endedReason !== 'completed' || !record.passageId) continue;
+    const ref = parseChapterPassageId(record.passageId);
+    if (ref && ref.code === code) count += 1;
+  }
+  return count;
+}
+
+/** Chapters complete out of chapters total, per testament — the sub-line under
+ * whole-Bible progress. Denominators come from the canon, so they are fixed and
+ * knowable before anything is read. */
+export function testamentProgress(
+  rollup: BibleRollup,
+): Record<Testament, { complete: number; total: number; percent: number }> {
+  const out = {
+    old: { complete: 0, total: 0, percent: 0 },
+    new: { complete: 0, total: 0, percent: 0 },
+  };
+  for (const book of rollup.byBook) {
+    const bucket = out[book.book.testament];
+    bucket.complete += book.chaptersComplete;
+    bucket.total += book.book.chapters;
+  }
+  for (const bucket of [out.old, out.new]) {
+    bucket.percent = bucket.total === 0 ? 0 : bucket.complete / bucket.total;
+  }
+  return out;
 }
 
