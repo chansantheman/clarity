@@ -48,13 +48,6 @@ Things I checked myself, because several of them change the design:
 The prefix is the filename stem, case-sensitively (`Geneva1599_books`). All 14 files are
 4.5–4.8 MB.
 
-**Licensing.** `kjv.db`'s own `translations` row says `GPL`; `ASV.db`'s says `Public Domain`.
-The KJV *text* is public domain in the US, so the GPL almost certainly attaches to the
-packaging/Strong's annotations of the upstream project rather than the words. This is not a
-blocker, but it is a real decision: **if the GPL claim can't be traced to a permissive
-upstream, ship `ASV.db` as the bundled default and offer KJV as a download.** Flagging only —
-Lane C owns the shipping call.
-
 **The codebase.**
 
 - `expo-sqlite` is **not** a dependency. `package.json` has `expo-asset ~57.0.7` and
@@ -276,7 +269,7 @@ Three rules, and the design falls out:
    `?`, never interpolated.
 2. **The identifier is `TranslationCode`, defined once** in `lib/bible/canon.ts` as
    `'KJV' | 'ASV' | 'BSB' | …`, plus a `TRANSLATIONS` record carrying
-   `{ code, title, license, bundled: boolean, remoteUrl?: string }`. Nothing else in the app
+   `{ code, title, bundled: boolean, remoteUrl?: string }`. Nothing else in the app
    ever writes the literal `'KJV'` — including the MMKV keys, which embed the code (A3.2).
    The active translation is one MMKV key, `meta/bibleTranslation`, defaulting to the
    bundled one.
@@ -1249,8 +1242,8 @@ before-enum hoist from A4.3, the two new `KEY`/`META_KEY` entries from A3.2) ·
 `scripts/test-history.ts` (cases for the read-only unknown-mode path).
 
 **Done when:** `bun scripts/test-history.ts` passes with two new assertions — a `{ v: 3, mode:
-'karaoke' }` payload parses `ok` with `readOnly: true` and is never rewritten, while a
-`{ v: 2, mode: 'karaoke' }` payload still returns `bad-mode`. `RECORD_SCHEMA_VERSION` is still
+'future-mode' }` payload parses `ok` with `readOnly: true` and is never rewritten, while a
+`{ v: 2, mode: 'future-mode' }` payload still returns `bad-mode`. `RECORD_SCHEMA_VERSION` is still
 `2` (assert it). No migration written, because none is needed (A4.2).
 
 ### Phase 5 — `services/bible-progress.ts` + `hooks/use-bible-progress.ts`
@@ -1342,5 +1335,3 @@ on is sequential because each builds on the last one's seam.
   not a measurement).
 - Whether four tabs at `ITEM_WIDTH_EXPANDED = 80` overflow the glass pill on a 375 pt-wide
   device.
-- The provenance of `kjv.db`'s `GPL` license row versus the KJV text's public-domain status.
-  `ASV.db` self-reports `Public Domain` and is the safe alternative if this can't be resolved.

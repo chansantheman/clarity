@@ -175,7 +175,7 @@ section('parseRecord: validation');
     ['null', null],
     ['missing completedAt', { ...payload(), completedAt: undefined }],
     ['NaN completedAt', { ...payload(), completedAt: NaN }],
-    ['unknown mode', { ...payload(), mode: 'karaoke' }],
+    ['unknown mode', { ...payload(), mode: 'future-mode' }],
     ['negative durationMs', { ...payload(), durationMs: -1 }],
     ['missing wordCounts', { ...payload(), wordCounts: undefined }],
     ['wordCounts not an object', { ...payload(), wordCounts: 'lots' }],
@@ -256,7 +256,7 @@ section('parseRecord: schema upgrades');
   assertEq(future.ok && future.record.v, 99, 'keeping its own version');
 
   const futureKey = makeRecordKey(NOW, 99);
-  const futureRaw = JSON.stringify({ ...payload(), id: futureKey, seq: 99, v: 99, mode: 'karaoke' });
+  const futureRaw = JSON.stringify({ ...payload(), id: futureKey, seq: 99, v: 99, mode: 'future-mode' });
   const futureKv = createMemoryKv({ [futureKey]: futureRaw });
   const futureStore = makeStore({ kv: futureKv });
   assertEq(futureStore.getRecords().length, 1, 'unknown future modes remain readable');
@@ -546,7 +546,7 @@ section('store: export / import');
     kind: EXPORT_KIND,
     version: 1,
     exportedAt: NOW,
-    records: [payload(), { ...payload(), mode: 'karaoke' }],
+    records: [payload(), { ...payload(), mode: 'future-mode' }],
     words: [],
   });
   const mixed = makeStore().importHistory(tampered);

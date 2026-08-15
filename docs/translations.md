@@ -7,10 +7,10 @@ font/speech-recognition finding changes.
 
 ## Bundled (shipped in the binary)
 
-| Code | Title | License | Source |
-|---|---|---|---|
-| KJV | King James Version | Public Domain / GPL text, cleaned by this project | `assets/bible/KJV.db` |
-| BSB | Berean Standard Bible | CC0 | `assets/bible/BSB.db` |
+| Code | Title | Source |
+|---|---|---|
+| KJV | King James Version | `assets/bible/KJV.db` |
+| BSB | Berean Standard Bible | `assets/bible/BSB.db` |
 
 These never change via download. `services/bible-db.ts`'s `BUNDLED` map is the
 only place a translation is bound to a compiled-in file
@@ -40,11 +40,6 @@ Source: `https://api.prayerpulse.io/bible/` (docs at
 - `GET /bible/get-verse/{translation}/{book}/{chapter}/{verse}/` and
   `GET /bible/get-text/{translation}/{book}/{chapter}/` — confirmed live,
   return real JSON, no pagination (a whole chapter comes back in one array).
-- No `license`/`copyright`/`terms` field exists anywhere in the API's schema
-  or docs (confirmed by grepping the docs page — zero hits). This is why the
-  translation picker never shows a license line for a downloaded translation,
-  and why the same line was dropped from the bundled KJV/BSB rows in
-  Settings too.
 - No rate limits, no API key, no stated uptime/stability commitment. The app
   therefore downloads once and caches permanently on-device
   (`services/translation-download.ts`'s `jsonFileFor`) rather than calling

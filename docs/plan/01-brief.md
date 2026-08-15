@@ -38,7 +38,6 @@ you *want* to keep playing, not a chore streak-nag.
 `kjv.db` is plain SQLite, 4.75 MB, three tables:
 
 ```sql
-CREATE TABLE translations (translation TEXT PRIMARY KEY, title TEXT, license TEXT);
 CREATE TABLE KJV_books  (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
 CREATE TABLE KJV_verses (id INTEGER PRIMARY KEY AUTOINCREMENT,
                          book_id INTEGER, chapter INTEGER, verse INTEGER, text TEXT,
@@ -48,7 +47,6 @@ CREATE TABLE KJV_verses (id INTEGER PRIMARY KEY AUTOINCREMENT,
 Verified facts:
 - `KJV_books` = **exactly 66 rows**, id 1 (Genesis) → 66 ("Revelation of John").
 - `KJV_verses` = **31,102 rows**.
-- `translations` = one row: `KJV | "# KJV: King James Version (1769) with Strongs Numbers and Morphology and CatchWords" | GPL`.
 - Verse text is clean prose, e.g. `In the beginning God created the heaven and the earth.`
 - **There are no indexes** other than the implicit PK/autoindex. A `(book_id, chapter, verse)`
   index is missing and chapter reads will table-scan without it.
@@ -61,8 +59,6 @@ Verified facts:
   `LITV.db`, `MKJV.db`, `AKJV.db`, `BBE.db`, `Darby.db`, `RLT.db`, `RNKJV.db`) — the owner
   **plans to add other translations later**, so the design must not hardcode "KJV" into
   application logic. Assume the same prefixed-table convention per file.
-- The KJV file is licensed GPL per its own `translations` row — flag any licensing
-  implication for shipping, but do not block on it; just note it.
 
 ---
 

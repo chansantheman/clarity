@@ -375,13 +375,13 @@ icon tile, 16 semibold title, 13 regular caption, trailing value):
      `scripts/test-stats.ts` requires. The stored value lives in the `meta/` namespace
      (Lane A owns the key).
 2. **Translation** — rows with a trailing `Check` on the active one, `Lock` on paywalled
-   ones (both verified). KJV only in Phase 1–5. Caption on the KJV row carries the GPL note.
+   ones (both verified). KJV only in Phase 1–5.
 3. **Reading** — default teleprompter size (a 3-segment control matching
    `TELEPROMPTER_TEXT_SIZES = [28, 34, 40]`), **Auto-continue to next chapter** (toggle,
    default on — see §3.3), Keep screen awake (toggle, default on).
 4. **Reminders** — time + toggle. Phase 6, Lane C.
 5. **Account** — Sign in with Apple, Restore purchases. Phase 6, Lane C.
-6. **About** — version, translation licenses, acknowledgements.
+6. **About** — version and acknowledgements.
 
 ### 2.3 What replaces "For you"
 
@@ -854,9 +854,8 @@ interjections, sentence-start artifacts, and divine titles. So:
    (~120 entries; divine names get their own non-collectible treatment — they are not trading
    cards).
 4. Classify the remainder into **Names** vs **Places** vs **Relics** with a curated seed list.
-   `UNVERIFIED:` a public-domain KJV proper-noun gazetteer (Easton's / Smith's Bible Dictionary,
-   both public domain) would do most of this mechanically — verify licensing before shipping,
-   and note the KJV DB itself is GPL per its `translations` row.
+   `UNVERIFIED:` a KJV proper-noun gazetteer (Easton's / Smith's Bible Dictionary) would do most
+   of this mechanically — verify the source before shipping.
 5. **Words** suit: the 958 `-eth`/`-est` forms plus a curated archaic list, filtered against a
    modern-English wordlist so `priest`, `rest`, `lest`, `beth` (all false positives my probe
    surfaced) don't ship.
