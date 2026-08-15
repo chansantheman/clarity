@@ -66,6 +66,9 @@ export const META_KEY = {
   passageQuarantineCursor: 'meta/passageQuarantineCursor',
   /** Active TranslationCode; absent means the bundled default. */
   bibleTranslation: 'meta/bibleTranslation',
+  /** JSON array of InstalledTranslationMeta — translations downloaded from the
+   * PrayerPulse catalog. Absent or empty means only the bundled KJV/BSB exist. */
+  installedTranslations: 'meta/installedTranslations',
   inflight: 'meta/inflight',
 } as const;
 

@@ -1,4 +1,5 @@
-import { bookById, TRANSLATIONS, type TranslationCode } from './canon';
+import { bookById, type TranslationCode } from './canon';
+import { isKnownTranslationCode } from './catalog';
 
 export type ChapterRef = `${TranslationCode}.${number}.${number}`;
 
@@ -6,11 +7,14 @@ export type BibleRef = { code: TranslationCode; book: number; chapter: number };
 
 export function parseRef(ref: string | undefined): BibleRef | null {
   if (!ref) return null;
-  const match = /^([A-Z]+)\.(\d+)\.(\d+)$/.exec(ref);
+  // Codes are 2-10 uppercase letters/digits (see canon.ts's
+  // TRANSLATION_CODE_PATTERN) — several PrayerPulse codes are alphanumeric
+  // (TS2009, CSB17, NIV2011), so this can't be letters-only.
+  const match = /^([A-Z0-9]{2,10})\.(\d+)\.(\d+)$/.exec(ref);
   if (!match) return null;
 
   const [, translationStr, bookStr, chapterStr] = match;
-  if (!TRANSLATIONS[translationStr as TranslationCode]) return null;
+  if (!isKnownTranslationCode(translationStr)) return null;
 
   const bookId = Number(bookStr);
   const chapter = Number(chapterStr);

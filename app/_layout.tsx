@@ -150,6 +150,10 @@ function RootLayout() {
                     ),
                   }}
                 />
+                <Stack.Screen
+                  name="translation-picker"
+                  options={{ title: 'Add a Translation' }}
+                />
               </Stack>
             ) : null}
             {/* The splash backdrop inverts the scheme (light mode plays on

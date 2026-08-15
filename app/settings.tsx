@@ -4,12 +4,14 @@ import { router, Stack } from 'expo-router';
 import {
   ArrowRight,
   Check,
+  Globe,
   Highlighter,
   Languages,
   Medal,
   Minus,
   Plus,
   Target,
+  Trash2,
   Type,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -29,13 +31,15 @@ import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { metricColors } from '@/constants/metrics';
 import { sessionColors, TELEPROMPTER_TEXT_SIZES } from '@/constants/session-theme';
-import { useAppSettings, useSettingsUpdate } from '@/hooks/use-app-settings';
+import { useAppSettings, useInstalledTranslations, useSettingsUpdate } from '@/hooks/use-app-settings';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { TRANSLATIONS, type TranslationCode } from '@/lib/bible/canon';
 import { GOAL_RANGE, GOAL_UNITS, type GoalUnit } from '@/lib/settings';
+import { kv } from '@/services/kv';
+import { deleteTranslation } from '@/services/translation-download';
 
 const TEXT_SIZE_LABELS = ['Small', 'Medium', 'Large'] as const;
-const TRANSLATION_ORDER: readonly TranslationCode[] = ['KJV', 'BSB'];
+const BUNDLED_TRANSLATION_ORDER: readonly TranslationCode[] = ['KJV', 'BSB'];
 
 /** Flat card surface, matching `app/passage-editor.tsx`: this app reserves glass
  * for chrome and CTAs, and a settings list is neither. It also sidesteps the
@@ -174,6 +178,7 @@ export default function SettingsScreen() {
 
   const settings = useAppSettings();
   const update = useSettingsUpdate();
+  const installedTranslations = useInstalledTranslations();
 
   const unitIndex = GOAL_UNITS.indexOf(settings.goalUnit);
   const goalValue =
@@ -275,7 +280,7 @@ export default function SettingsScreen() {
 
         <SectionTitle>TRANSLATION</SectionTitle>
         <Card>
-          {TRANSLATION_ORDER.map((code, index) => {
+          {BUNDLED_TRANSLATION_ORDER.map((code, index) => {
             const translation = TRANSLATIONS[code];
             const active = settings.translation === code;
             return (
@@ -284,7 +289,7 @@ export default function SettingsScreen() {
                 first={index === 0}
                 icon={Languages}
                 title={translation.title}
-                caption={`${code} · ${translation.license}`}
+                caption={code}
                 onPress={() => {
                   if (active) return;
                   Haptics.selectionAsync();
@@ -296,6 +301,51 @@ export default function SettingsScreen() {
               />
             );
           })}
+          {installedTranslations.map((translation) => {
+            const active = settings.translation === translation.code;
+            return (
+              <Row
+                key={translation.code}
+                icon={Languages}
+                title={translation.title}
+                caption={
+                  translation.year
+                    ? `${translation.code} · ${translation.year} · ${translation.languageName}`
+                    : `${translation.code} · ${translation.languageName}`
+                }
+                onPress={() => {
+                  if (active) return;
+                  Haptics.selectionAsync();
+                  update({ translation: translation.code });
+                }}
+                trailing={
+                  <View style={styles.translationRowTrailing}>
+                    {active ? <Check size={20} color={theme.positive} strokeWidth={2.5} /> : null}
+                    <PressableScale
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (active) update({ translation: 'KJV' });
+                        deleteTranslation(translation.code, kv);
+                      }}
+                      style={styles.translationDeleteButton}
+                    >
+                      <Trash2 size={18} color={theme.caption} strokeWidth={2} />
+                    </PressableScale>
+                  </View>
+                }
+              />
+            );
+          })}
+          <Row
+            icon={Globe}
+            title="Add a translation"
+            caption="Browse translations from other languages"
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/translation-picker');
+            }}
+            trailing={<ArrowRight size={18} color={theme.caption} strokeWidth={2} />}
+          />
         </Card>
         {/* Progress is stored per translation (`bc/<CODE>/…`), so switching
             shows that translation's coverage — nothing is deleted either way. */}
@@ -363,6 +413,8 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   card: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
+  translationRowTrailing: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  translationDeleteButton: { padding: 4 },
   goalBody: { padding: 16, gap: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepButton: {

@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
+import {
+  listInstalledTranslations,
+  subscribeInstalledTranslations,
+  type InstalledTranslationMeta,
+} from '@/lib/bible/catalog';
 import { dailyGoal, type AppSettings } from '@/lib/settings';
 import type { DailyGoal } from '@/lib/stats';
 import { appSettings } from '@/services/app-settings';
@@ -33,4 +38,14 @@ export function useDailyGoal(): DailyGoal {
  * together instead of leaving one of them on the old canon. */
 export function useTranslation() {
   return useAppSettings().translation;
+}
+
+/** Downloaded (non-bundled) translations currently installed on-device.
+ * Re-renders whenever one finishes downloading or is deleted. */
+export function useInstalledTranslations(): InstalledTranslationMeta[] {
+  return useSyncExternalStore(
+    subscribeInstalledTranslations,
+    listInstalledTranslations,
+    listInstalledTranslations,
+  );
 }

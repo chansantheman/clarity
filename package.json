@@ -25,6 +25,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.1",
     "expo-updates": "~57.0.12",
+    "fflate": "^0.8.3",
     "lottie-react-native": "~7.3.8",
     "lucide-react-native": "^1.31.0",
     "react": "19.2.3",

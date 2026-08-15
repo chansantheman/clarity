@@ -88,7 +88,7 @@ export function useBibleProgress(code: TranslationCode = 'KJV') {
   }, [code, progress, records]);
 }
 
-export function useBibleRollup(code: 'KJV' | 'BSB' = 'KJV'): BibleRollup {
+export function useBibleRollup(code: TranslationCode = 'KJV'): BibleRollup {
   const progress = useSyncExternalStore(
     bibleProgressStore.subscribe,
     bibleProgressStore.getAll,
