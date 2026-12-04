@@ -362,7 +362,10 @@ function RootLayout() {
     getSettingsResolved,
     getSettingsResolved,
   );
-  const holdGate = !splashDone && onboardingCompletedAt == null && !settingsResolved;
+  // Only a backend can say whether this is a returning user; without one there
+  // is nothing to wait for, and the hold would never release.
+  const holdGate =
+    BACKEND_ENABLED && !splashDone && onboardingCompletedAt == null && !settingsResolved;
 
   const shell = (
             <SubscriptionProvider>
