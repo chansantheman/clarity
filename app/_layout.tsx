@@ -23,6 +23,7 @@ import { IntroRevealProvider, SplashOverlay } from "@/components/splash";
 import { fontAssets, fonts, type ColorSchemeName } from "@/constants/theme";
 import { useIntroReveal } from "@/hooks/use-intro-reveal";
 import { AppReadyProvider } from "@/hooks/use-mark-interactive";
+import { useBadgeBackfill } from "@/hooks/use-badge-backfill";
 import { useSettings } from "@/hooks/use-settings";
 import { SubscriptionProvider } from "@/hooks/use-subscription";
 import { useTheme } from "@/hooks/use-theme";
@@ -204,6 +205,9 @@ function NavThemeProvider({ children }: { children: ReactNode }) {
  * history, which is why sign-out needs no `router.replace` anywhere.
  */
 function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
+  // Badges already satisfied by existing history are acknowledged silently, once.
+  // Here rather than on a screen, so it happens no matter where the app opens.
+  useBadgeBackfill();
   const { isLoaded, isSignedIn } = useAuth();
   const { colors } = useTheme();
   const { onboardingCompletedAt } = useSettings();
@@ -263,6 +267,14 @@ function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
           /settings or /paywall must not resolve. */}
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* The book browser, Lexicon, and badge collection each draw their own
+            back button and title inside the scroll view, so the native header
+            would only add a second one showing the route pattern. Routes left
+            undeclared inherit the Stack's default header, so each has to opt out. */}
+        <Stack.Screen name="bible/[bookId]" options={{ headerShown: false }} />
+        <Stack.Screen name="lexicon/index" options={{ headerShown: false }} />
+        <Stack.Screen name="badges/index" options={{ headerShown: false }} />
+        <Stack.Screen name="translation-picker" options={{ title: "Add a Translation" }} />
         <Stack.Screen
           name="feedback"
           options={{
@@ -288,6 +300,10 @@ function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
         {/* Same native-header treatment as the passage editor. */}
         <Stack.Screen
           name="settings"
+          options={{ presentation: "modal", ...blurHeader }}
+        />
+        <Stack.Screen
+          name="bible-settings"
           options={{ presentation: "modal", ...blurHeader }}
         />
         {/* Same native-header close button as Settings. */}

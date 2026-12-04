@@ -318,6 +318,24 @@ function SettingsContent() {
           </Pressable>
         </SettingsCard>
 
+        <Eyebrow>SCRIPTURE</Eyebrow>
+        <SettingsCard>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/bible-settings');
+            }}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+            <View style={styles.rowText}>
+              <ThemedText variant="headline">Bible reading</ThemedText>
+              <ThemedText variant="footnote" tone="tertiary">
+                Translation, text size, daily chapter goal, and rare-word marks
+              </ThemedText>
+            </View>
+          </Pressable>
+        </SettingsCard>
+
         <Eyebrow>CLARITY PRO</Eyebrow>
         <SettingsCard>
           <Pressable

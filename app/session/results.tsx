@@ -186,9 +186,11 @@ export default function ResultsScreen() {
           </ThemedText>
         </View>
         <SkillCard skills={skills} captions={captions} deltas={deltas} />
-        <View style={styles.coaching}>
-          <PremiumFeedback result={result} recordId={recordId} onResult={setResult} />
-        </View>
+        {result.mode !== 'scripture' ? (
+          <View style={styles.coaching}>
+            <PremiumFeedback result={result} recordId={recordId} onResult={setResult} />
+          </View>
+        ) : null}
         <View style={styles.breakdown}>
           {result.mode === 'freestyle' ? (
             <TranscriptCard transcript={result.transcript ?? ''} />
