@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { LiveWpm } from '@/components/session/live-wpm';
 import { PracticeControls } from '@/components/session/practice-controls';
@@ -50,7 +50,7 @@ export default function PracticeScreen() {
   useMarkInteractive(Boolean(found));
 
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { setResult, retryToken } = useSessionContext();
 

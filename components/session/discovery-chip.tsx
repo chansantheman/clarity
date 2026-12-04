@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { rarityColor, SUIT_ICON } from '@/components/bible/lexicon-chip';
 import { palette } from '@/constants/colors';
@@ -35,7 +35,7 @@ export type DiscoveryChipProps = {
 
 export function DiscoveryChip({ entry }: DiscoveryChipProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const hasGlass = isLiquidGlassAvailable();
   const colors = palette[scheme];
 

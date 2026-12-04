@@ -22,11 +22,11 @@ import Animated, {
   type AnimatedStyle,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TabListProps, TabTriggerSlotProps } from 'expo-router/ui';
 
 import { colors, fonts, radius, springs } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 import { useVerticalBarEdge, type VerticalBarEdge } from '@/hooks/use-vertical-bar';
 
 import { setMinimized, useMinimizeState } from './minimize-context';
@@ -152,7 +152,7 @@ export function GlassTabBar({
   entranceStyle,
   ...props
 }: GlassTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const { scheme } = useTheme();
   const detectedRailEdge = useVerticalBarEdge();
   const railEdge = railEdgeOverride ?? detectedRailEdge;

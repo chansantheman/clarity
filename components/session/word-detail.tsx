@@ -4,7 +4,7 @@ import { isUpgradeError } from '@/services/pro-access';
 import { Mic, Volume2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 import * as Haptics from 'expo-haptics';
 
 import { ThemedText } from '@/components/ui';
@@ -156,7 +156,7 @@ function Syllables({ word }: { word: ResultWord }) {
 /** Detail content for one tapped word, sized intrinsically for a native form sheet. */
 export function WordDetail({ word, audioUri, onDismiss }: WordDetailProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const spoken = word.word.replace(/[^\p{L}\p{N}'-]/gu, '');
   const canHearOwn =
     audioUri != null && word.audioStartMs != null && word.audioEndMs != null;

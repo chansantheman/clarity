@@ -1,4 +1,4 @@
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import type { VerticalBarEdge } from '@/modules/vertical-bar';
 
@@ -21,7 +21,7 @@ const RAIL_INSET_MIN = 60;
  * together, so a rotation is two passes instead of three.
  */
 export function useVerticalBarEdge(): VerticalBarEdge {
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   if (insets.right >= RAIL_INSET_MIN) return 'trailing';
   if (insets.left >= RAIL_INSET_MIN) return 'leading';
   return 'none';

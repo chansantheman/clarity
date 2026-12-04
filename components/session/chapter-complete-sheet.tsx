@@ -8,7 +8,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
 import { LexiconChip } from '@/components/bible/lexicon-chip';
@@ -167,7 +167,7 @@ export function ChapterCompleteSheet({
   const colors = palette[scheme];
   const metric = metricColors[scheme];
   const session = sessionColors[scheme];
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
 
   const ratio = verseCount > 0 ? Math.min(1, versesRead / verseCount) : 0;
 

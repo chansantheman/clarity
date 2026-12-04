@@ -3,7 +3,7 @@ import { ArrowRight, Check, Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
 import { SpeechRibbon } from '@/components/session/speech-ribbon';
@@ -50,7 +50,7 @@ export function BibleControls({
   autoAdvance = true,
   docked = false,
 }: BibleControlsProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = sessionColors[scheme];
   const foreground = palette[scheme].foreground;

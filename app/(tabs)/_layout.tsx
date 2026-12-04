@@ -1,10 +1,10 @@
 import { AudioLines, BookOpen, ChartColumn, House } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useIntroRevealStyle } from '@/components/splash';
 import { useTheme } from '@/hooks/use-theme';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 import { useVerticalBarEdge } from '@/hooks/use-vertical-bar';
 
 import {
@@ -27,7 +27,7 @@ const ITEMS: (GlassTabItem & { href: string })[] = [
  * top edge. On iPhone Duo poses with a vertical rail the status bar moves into
  * the rail, so no top blur strip is painted over scrolling content. */
 function StatusBarBlur() {
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const { scheme } = useTheme();
   const railEdge = useVerticalBarEdge();
   if (railEdge !== 'none' || insets.top <= 0) return null;
