@@ -29,8 +29,7 @@ jobs:
         with:
           node-version: 20
       # eas workflow:run evaluates app.config.ts, which needs the project's
-      # node_modules to transpile TypeScript. HUGEICONS_TOKEN feeds .npmrc
-      # for the private @hugeicons-pro registry.
+      # node_modules to transpile TypeScript.
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
         env:

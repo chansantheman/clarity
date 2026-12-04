@@ -25,10 +25,8 @@ flag them when the diff introduces one:
 - **Font weight.** Use a `ThemedText` weight or spread the whole face from
   `fonts.regular` through `fonts.heavy`. Native text needs the family and
   weight together. iOS resolves `ui-rounded` from the system.
-- **Icons.** Only `HugeiconsIcon` from `@hugeicons/react-native` with icons from
-  the `@hugeicons-pro/core-stroke-rounded` / `core-solid-rounded` packages. An
-  icon import must correspond to a real file in the package's `dist/types`;
-  names with numeric suffixes are easy to guess wrong. No emoji or other icon
+- **Icons.** Only `lucide-react-native`, imported as named components. An icon import
+  must correspond to a real file in the package's `dist/types/icons`. No emoji or other icon
   libraries as UI glyphs.
 - **dayKey parsing.** `dayKey()` in `lib/stats.ts` emits a LOCAL `YYYY-MM-DD`
   string. Passing it to `new Date(key)` parses UTC midnight and lands on the
