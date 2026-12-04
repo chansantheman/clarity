@@ -1,54 +1,28 @@
-import { useEffect, useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  addVerticalBarEdgeListener,
-  getVerticalBarEdge,
-  getVerticalBarEdgeAsync,
-  type VerticalBarEdge,
-} from '@/modules/vertical-bar';
+import type { VerticalBarEdge } from '@/modules/vertical-bar';
 
 export type { VerticalBarEdge };
 
+/** The iPhone Duo vertical rail adds ~84pt to a side safe-area inset; no other
+ * pose or device puts more than a notch or home-indicator's worth there. */
+const RAIL_INSET_MIN = 60;
+
 /**
- * Returns the screen edge where iOS places the vertical system rail on iPhone
- * Duo (`'trailing'` on the outer display in portrait and inner display in
- * landscape, `'leading'` when rotated or in a leading split, `'none'` on
- * standard iPhones, inner portrait, iPad, Android, and web).
+ * Which screen edge holds the iPhone Duo vertical rail (`'none'` everywhere
+ * else).
+ *
+ * Derived from the same safe-area insets the layout already reads, in the same
+ * render. The native `verticalBarEdge` trait (modules/vertical-bar) arrives
+ * asynchronously, ~300ms after the insets do, so reading it left a third
+ * relayout pass on every rotation: window size, then insets, then edge, with
+ * the app briefly rendering a rail edge that had no inset behind it (measured
+ * on device; see the [rot] trace in git history). Insets and edge now move
+ * together, so a rotation is two passes instead of three.
  */
 export function useVerticalBarEdge(): VerticalBarEdge {
-  const { width, height } = useWindowDimensions();
-  const [edge, setEdge] = useState<VerticalBarEdge>(() =>
-    Platform.OS === 'ios' ? getVerticalBarEdge() : 'none',
-  );
-
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    let active = true;
-    const sub = addVerticalBarEdgeListener((next) => {
-      if (active) setEdge(next);
-    });
-    void getVerticalBarEdgeAsync().then((next) => {
-      if (active) setEdge(next);
-    });
-    return () => {
-      active = false;
-      sub?.remove();
-    };
-  }, []);
-
-  // Re-sync after window size or orientation transitions in case a pose change
-  // settled asynchronously after the initial trait delivery.
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    let active = true;
-    void getVerticalBarEdgeAsync().then((next) => {
-      if (active) setEdge(next);
-    });
-    return () => {
-      active = false;
-    };
-  }, [width, height]);
-
-  return edge;
+  const insets = useSafeAreaInsets();
+  if (insets.right >= RAIL_INSET_MIN) return 'trailing';
+  if (insets.left >= RAIL_INSET_MIN) return 'leading';
+  return 'none';
 }
