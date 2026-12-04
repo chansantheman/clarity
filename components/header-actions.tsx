@@ -2,13 +2,17 @@ import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-ef
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { CircleUser, Flame } from 'lucide-react-native';
-import { StyleSheet, Text, useColorScheme } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
+import { railEdgeOffset, usePaneLayout } from '@/hooks/use-pane-layout';
 
 const STREAK_FLAME = '#FF9500';
+const RAIL_CIRCLE_SIZE = 48;
+/** Height of the vertical GlassTabBar (4 * 48 + 8) + 14pt gap. */
+const RAIL_BOTTOM_OFFSET = 214;
 
 /** The screen-header trailing capsules shared by Home, Practice, Analytics and
  * Bible: streak flame + count, and the profile avatar. GlassContainer lets the
@@ -29,6 +33,9 @@ export function HeaderActions({
   const dark = useColorScheme() === 'dark';
   const colors = dark ? palette.dark : palette.light;
   const hasGlass = isLiquidGlassAvailable();
+  const { isVerticalRail } = usePaneLayout();
+
+  if (isVerticalRail) return null;
 
   const openSettings = () => {
     // "You changed a selection" — opening a preferences sheet, not committing
@@ -58,6 +65,89 @@ export function HeaderActions({
   );
 }
 
+/**
+ * Separate vertical Liquid Glass circles (streak + profile/settings) anchored
+ * in the 84 pt side rail above `GlassTabBar` when `isVerticalRail` is active.
+ */
+export function VerticalRailActions({ streak }: { streak: number }) {
+  const dark = useColorScheme() === 'dark';
+  const colors = dark ? palette.dark : palette.light;
+  const hasGlass = isLiquidGlassAvailable();
+  const { insets, isVerticalRail, railEdge } = usePaneLayout();
+
+  if (!isVerticalRail || !railEdge) return null;
+
+  const edgeOffset = railEdgeOffset(
+    railEdge === 'left' ? insets.left : insets.right,
+    RAIL_CIRCLE_SIZE,
+  );
+
+  const openSettings = () => {
+    Haptics.selectionAsync();
+    router.push('/settings');
+  };
+
+  const fallbackBg = dark ? 'rgba(18,18,20,0.94)' : 'rgba(244,244,246,0.96)';
+
+  const streakContent = (
+    <View style={styles.railCircleInner} accessibilityLabel={`${streak} day streak`}>
+      <Flame size={19} color={STREAK_FLAME} fill={STREAK_FLAME} />
+      <Text style={[styles.railStreakText, { color: colors.foreground }]}>{streak}</Text>
+    </View>
+  );
+
+  const profileContent = (
+    <CircleUser size={22} color={dark ? '#8E8E93' : '#98989E'} />
+  );
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.railAnchor,
+        {
+          bottom: Math.max(insets.bottom, 16) + RAIL_BOTTOM_OFFSET,
+          ...(railEdge === 'left' ? { left: edgeOffset } : { right: edgeOffset }),
+        },
+      ]}>
+      <GlassContainer spacing={10} style={styles.railInner}>
+        {hasGlass ? (
+          <GlassView
+            glassEffectStyle="clear"
+            isInteractive
+            style={[styles.railCircle, { backgroundColor: 'transparent' }]}>
+            {streakContent}
+          </GlassView>
+        ) : (
+          <View style={[styles.railCircle, { backgroundColor: fallbackBg }]}>
+            {streakContent}
+          </View>
+        )}
+
+        <PressableScale
+          onPress={openSettings}
+          active={!hasGlass}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          hitSlop={8}>
+          {hasGlass ? (
+            <GlassView
+              glassEffectStyle="clear"
+              isInteractive
+              style={[styles.railCircle, { backgroundColor: 'transparent' }]}>
+              {profileContent}
+            </GlassView>
+          ) : (
+            <View style={[styles.railCircle, { backgroundColor: fallbackBg }]}>
+              {profileContent}
+            </View>
+          )}
+        </PressableScale>
+      </GlassContainer>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -83,5 +173,30 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  railAnchor: {
+    position: 'absolute',
+  },
+  railInner: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  railCircle: {
+    width: RAIL_CIRCLE_SIZE,
+    height: RAIL_CIRCLE_SIZE,
+    borderRadius: RAIL_CIRCLE_SIZE / 2,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  railCircleInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  railStreakText: {
+    fontSize: 10.5,
+    fontFamily: fonts.semibold,
+    fontVariant: ['tabular-nums'],
   },
 });

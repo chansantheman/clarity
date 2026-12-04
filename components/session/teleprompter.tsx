@@ -23,6 +23,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import type { ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts } from '@/constants/fonts';
 import { EASE, REDUCE } from '@/constants/motion';
@@ -337,6 +338,8 @@ export type TeleprompterProps = {
   topInset: number;
   /** Content padding below the last paragraph (so it can reach the anchor). */
   bottomInset: number;
+  /** Override trailing padding when embedded in a two-pane left column. */
+  paddingRightOverride?: number;
 };
 
 export const Teleprompter = memo(function Teleprompter({
@@ -349,7 +352,9 @@ export const Teleprompter = memo(function Teleprompter({
   flareIndex = null,
   topInset,
   bottomInset,
+  paddingRightOverride,
 }: TeleprompterProps) {
+  const insets = useSafeAreaInsets();
   const flare = useSharedValue(0);
 
   useEffect(() => {
@@ -458,7 +463,8 @@ export const Teleprompter = memo(function Teleprompter({
       contentContainerStyle={{
         paddingTop: topInset,
         paddingBottom: bottomInset,
-        paddingHorizontal: 24,
+        paddingLeft: insets.left + 24,
+        paddingRight: paddingRightOverride ?? insets.right + 24,
       }}>
       {tokenized.paragraphs.map((p, i) =>
         i === activeParagraphIndex ? (

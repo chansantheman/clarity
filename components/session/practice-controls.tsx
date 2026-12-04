@@ -31,6 +31,8 @@ export type PracticeControlsProps = {
   onRestart: () => void;
   onStop: () => void;
   onErrorDismiss: () => void;
+  /** When true, renders inline for the wide two-pane right margin instead of fixed to the bottom. */
+  docked?: boolean;
 };
 
 /** Floating glass control card: waveform + timer row over a
@@ -45,6 +47,7 @@ export function PracticeControls({
   onRestart,
   onStop,
   onErrorDismiss,
+  docked = false,
 }: PracticeControlsProps) {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -74,8 +77,102 @@ export function PracticeControls({
     </>
   );
 
+  const glassCard = (
+    <View style={styles.card}>
+      {/* Glass as an absolute sibling under the content — the solid buttons
+          inside are never nested in another glass effect. */}
+      {hasGlass ? (
+        <GlassView
+          glassEffectStyle="regular"
+          style={[StyleSheet.absoluteFill, styles.cardShape, { backgroundColor: colors.controlCard }]}
+        />
+      ) : (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.cardShape,
+            { backgroundColor: colors.controlCardSolid },
+          ]}
+        />
+      )}
+
+      {status === 'error' ? (
+        <View style={styles.errorWrap}>
+          <Text style={[styles.errorTitle, { color: foreground }]}>Something went wrong</Text>
+          <Text style={[styles.errorMessage, { color: secondary }]}>
+            {error?.message ?? 'Speech recognition is unavailable right now.'}
+          </Text>
+          <View style={styles.controlsRow}>
+            <PressableScale
+              onPress={onErrorDismiss}
+              style={[styles.pill, { backgroundColor: colors.circleButton }]}>
+              <Text style={[styles.pillLabel, { color: foreground }]}>Dismiss</Text>
+            </PressableScale>
+            <PressableScale
+              onPress={onRestart}
+              style={[styles.pill, { backgroundColor: colors.pillDark }]}>
+              <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Try Again</Text>
+            </PressableScale>
+          </View>
+        </View>
+      ) : (
+        <>
+          <LiveWaveform
+            meterLevel={meterLevel}
+            elapsedMs={elapsedMs}
+            barColor={colors.waveformBar}
+            timerColor={foreground}
+          />
+          <View style={styles.controlsRow}>
+            {/* Opacity survives here and ONLY here: it is marking the
+                DISABLED state while a take is being saved, which is exactly
+                what opacity means. The press itself is the shared spring. */}
+            <PressableScale
+              onPress={onRestart}
+              disabled={processing}
+              active={!processing}
+              style={[
+                styles.circle,
+                { backgroundColor: colors.circleButton },
+                processing && styles.disabled,
+              ]}>
+              <RotateCcw size={24} color={foreground} strokeWidth={1.8} />
+            </PressableScale>
+
+            <PressableScale
+              onPress={onPauseToggle}
+              disabled={processing}
+              active={!processing}
+              style={[styles.pill, { backgroundColor: colors.pillDark }]}>
+              {pillContent}
+            </PressableScale>
+
+            <PressableScale
+              onPress={onStop}
+              disabled={processing}
+              active={!processing}
+              style={[
+                styles.circle,
+                { backgroundColor: colors.circleButton },
+                processing && styles.disabled,
+              ]}>
+              <Square size={22} color={foreground} fill={foreground} />
+            </PressableScale>
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  if (docked) return glassCard;
+
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
+    <View
+      style={[
+        styles.wrap,
+        { bottom: insets.bottom + 8, left: insets.left + 12, right: insets.right + 12 },
+      ]}
+      pointerEvents="box-none">
       <ProgressiveBlur
         direction="bottom"
         tint={scheme}
@@ -84,93 +181,12 @@ export function PracticeControls({
           {
             top: -CHROME_BLUR_BLEED,
             bottom: -(insets.bottom + 8),
+            left: -(insets.left + 12),
+            right: -(insets.right + 12),
           },
         ]}
       />
-      <View style={styles.card}>
-        {/* Glass as an absolute sibling under the content — the solid buttons
-            inside are never nested in another glass effect. */}
-        {hasGlass ? (
-          <GlassView
-            glassEffectStyle="regular"
-            style={[StyleSheet.absoluteFill, styles.cardShape, { backgroundColor: colors.controlCard }]}
-          />
-        ) : (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              styles.cardShape,
-              { backgroundColor: colors.controlCardSolid },
-            ]}
-          />
-        )}
-
-        {status === 'error' ? (
-          <View style={styles.errorWrap}>
-            <Text style={[styles.errorTitle, { color: foreground }]}>Something went wrong</Text>
-            <Text style={[styles.errorMessage, { color: secondary }]}>
-              {error?.message ?? 'Speech recognition is unavailable right now.'}
-            </Text>
-            <View style={styles.controlsRow}>
-              <PressableScale
-                onPress={onErrorDismiss}
-                style={[styles.pill, { backgroundColor: colors.circleButton }]}>
-                <Text style={[styles.pillLabel, { color: foreground }]}>Dismiss</Text>
-              </PressableScale>
-              <PressableScale
-                onPress={onRestart}
-                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
-                <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Try Again</Text>
-              </PressableScale>
-            </View>
-          </View>
-        ) : (
-          <>
-            <LiveWaveform
-              meterLevel={meterLevel}
-              elapsedMs={elapsedMs}
-              barColor={colors.waveformBar}
-              timerColor={foreground}
-            />
-            <View style={styles.controlsRow}>
-              {/* Opacity survives here and ONLY here: it is marking the
-                  DISABLED state while a take is being saved, which is exactly
-                  what opacity means. The press itself is the shared spring. */}
-              <PressableScale
-                onPress={onRestart}
-                disabled={processing}
-                active={!processing}
-                style={[
-                  styles.circle,
-                  { backgroundColor: colors.circleButton },
-                  processing && styles.disabled,
-                ]}>
-                <RotateCcw size={24} color={foreground} strokeWidth={1.8} />
-              </PressableScale>
-
-              <PressableScale
-                onPress={onPauseToggle}
-                disabled={processing}
-                active={!processing}
-                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
-                {pillContent}
-              </PressableScale>
-
-              <PressableScale
-                onPress={onStop}
-                disabled={processing}
-                active={!processing}
-                style={[
-                  styles.circle,
-                  { backgroundColor: colors.circleButton },
-                  processing && styles.disabled,
-                ]}>
-                <Square size={22} color={foreground} fill={foreground} />
-              </PressableScale>
-            </View>
-          </>
-        )}
-      </View>
+      {glassCard}
     </View>
   );
 }
@@ -178,13 +194,9 @@ export function PracticeControls({
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    left: 12,
-    right: 12,
   },
   blur: {
     position: 'absolute',
-    left: -12,
-    right: -12,
   },
   card: {
     padding: 16,

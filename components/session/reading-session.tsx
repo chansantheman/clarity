@@ -1,10 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackHandler, StyleSheet, useColorScheme, View } from 'react-native';
+
+import { useDuoFold } from '@/hooks/use-duo-fold';
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 import type { ReactNode } from 'react';
 
+import { AudioOrbControls } from '@/components/session/audio-orb-controls';
 import { SessionTopBar } from '@/components/session/session-top-bar';
 import { Teleprompter, type TeleprompterColors, type WordAccent } from '@/components/session/teleprompter';
 import { palette } from '@/constants/colors';
@@ -32,6 +35,7 @@ export type SessionHandlers = {
   onStop: () => void;
   onErrorDismiss: () => void;
   onContinue: () => void;
+  docked?: boolean;
 };
 
 export type WriteResult = ReturnType<typeof recordSession>;
@@ -50,6 +54,8 @@ export type ReadingSessionProps = {
   wordAccents?: ReadonlyMap<number, WordAccent>;
   /** The word that just earned something; it ignites once. */
   flareIndex?: number | null;
+  /** Optional companion panel rendered above the docked controls in wide two-pane mode. */
+  renderRightCompanion?: (s: PracticeSession) => ReactNode;
 };
 
 export function ReadingSession({
@@ -63,12 +69,13 @@ export function ReadingSession({
   onContinue,
   wordAccents,
   flareIndex,
+  renderRightCompanion,
 }: ReadingSessionProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = sessionColors[scheme];
   const screenPalette = palette[scheme];
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { insets, windowHeight, isWide, firstPaneWidth } = usePaneLayout();
+  const { isTabletop, division } = useDuoFold();
   const { setResult, retryToken } = useSessionContext();
   const { teleprompterSizeIndex: defaultSizeIndex } = useAppSettings();
 
@@ -250,6 +257,81 @@ export function ReadingSession({
     onContinue: onContinue ?? (() => router.push('/session/results')),
   }), [handlePauseToggle, handleRestart, handleStop, handleDismiss, onContinue]);
 
+  // Tabletop / Lectern pose: horizontal fold in portrait — raised top half
+  // holds the scripture page, flat bottom half holds the touch controls.
+  if (isTabletop && division) {
+    const topHalfHeight = Math.max(200, division.y);
+    const foldGapHeight = Math.max(16, division.height);
+    return (
+      <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>
+        <View style={{ height: topHalfHeight }}>
+          <Teleprompter
+            tokenized={tokenized}
+            currentWordIndex={session.currentWordIndex}
+            wordProgress={session.currentWordFraction}
+            fontSize={fontSize}
+            colors={teleColors}
+            accents={wordAccents}
+            flareIndex={flareIndex}
+            topInset={contentTop}
+            bottomInset={28}
+          />
+          <SessionTopBar onDismiss={handleDismiss} onTextSize={handleTextSize}>
+            {renderTopBarChild(session)}
+          </SessionTopBar>
+        </View>
+
+        <View
+          style={[
+            styles.tabletopControls,
+            {
+              marginTop: foldGapHeight,
+              paddingBottom: insets.bottom + 16,
+              paddingLeft: insets.left + 20,
+              paddingRight: insets.right + 20,
+            },
+          ]}>
+          {renderControls(session, { ...handlers, docked: true })}
+        </View>
+      </View>
+    );
+  }
+
+  if (isWide) {
+    const wordTotal = tokenized.words.length;
+    const progress = wordTotal > 0 ? session.currentWordIndex / wordTotal : 0;
+    return (
+      <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>
+        <View style={styles.wideReaderWrap}>
+          <View style={styles.wideReaderColumn}>
+            <Teleprompter
+              tokenized={tokenized}
+              currentWordIndex={session.currentWordIndex}
+              wordProgress={session.currentWordFraction}
+              fontSize={fontSize}
+              colors={teleColors}
+              accents={wordAccents}
+              flareIndex={flareIndex}
+              topInset={contentTop}
+              bottomInset={80}
+            />
+          </View>
+        </View>
+
+        <SessionTopBar onDismiss={handleDismiss} onTextSize={handleTextSize}>
+          {renderTopBarChild(session)}
+        </SessionTopBar>
+
+        <AudioOrbControls
+          meterLevel={session.meterLevel}
+          status={session.status}
+          progress={progress}>
+          {renderControls(session, { ...handlers, docked: true })}
+        </AudioOrbControls>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>
       <Teleprompter
@@ -276,5 +358,21 @@ export function ReadingSession({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  wideReaderWrap: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  wideReaderColumn: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+  },
+  wideControlsAnchor: {
+    position: 'absolute',
+  },
+  tabletopControls: {
+    flex: 1,
+    justifyContent: 'center',
   },
 });

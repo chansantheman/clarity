@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
@@ -49,7 +49,7 @@ export default function PracticeScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, paddingBottom, isWide, singleColumnStyle, firstPaneWidth } = usePaneLayout();
   const dark = useColorScheme() === 'dark';
   const colors = dark ? palette.dark : palette.light;
 
@@ -82,27 +82,10 @@ export default function PracticeScreen() {
     }))
     .filter((g) => g.passages.length > 0);
 
-  return (
-    <Animated.ScrollView
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      style={{ flex: 1 }}
-      contentContainerStyle={{
-        paddingTop: insets.top + 24,
-        paddingHorizontal: 20,
-        paddingBottom: 140,
-      }}>
-      {/* Same header composition as Home: title left, streak + avatar right
-          (glass capsules → transform-only reveal). */}
-      <View style={styles.header}>
-        <IntroReveal order={0}>
-          <Text style={[styles.screenTitle, { color: colors.foreground }]}>Practice</Text>
-        </IntroReveal>
-        <IntroReveal order={0} fade={false}>
-          <HeaderActions streak={stats.streak} />
-        </IntroReveal>
-      </View>
+  const leftColWidth = Math.max(280, firstPaneWidth - 20 - 12);
 
+  const leftColumn = (
+    <>
       {/* Recommended: real-data picks; glass cards → transform-only reveal. */}
       <IntroReveal order={1}>
         <SectionHeader
@@ -111,23 +94,12 @@ export default function PracticeScreen() {
         />
       </IntroReveal>
       <IntroReveal order={2} fade={false}>
-        <PassageCarousel items={recommendations.items} onStart={openContent} />
-      </IntroReveal>
-
-      {/* Drills */}
-      <IntroReveal order={3}>
-        <SectionHeader title="Drills" subtitle="One-minute workouts for a single skill" />
-      </IntroReveal>
-      <IntroReveal order={4} fade={false}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.drillsRow}
-          contentContainerStyle={styles.drillsContent}>
-          {DRILLS.map((drill) => (
-            <DrillCard key={drill.id} drill={drill} onStart={openContent} />
-          ))}
-        </ScrollView>
+        <PassageCarousel
+          items={recommendations.items}
+          horizontalPadding={isWide ? 0 : 20}
+          containerWidth={isWide ? leftColWidth : undefined}
+          onStart={openContent}
+        />
       </IntroReveal>
 
       {/* Freestyle */}
@@ -141,6 +113,33 @@ export default function PracticeScreen() {
         <View style={styles.sectionBody}>
           <FreestyleCard topic={topic} onShuffle={shuffleTopic} onStart={startFreestyle} />
         </View>
+      </IntroReveal>
+    </>
+  );
+
+  const drillsAndLibrary = (
+    <>
+      {/* Drills */}
+      <IntroReveal order={3}>
+        <SectionHeader title="Drills" subtitle="One-minute workouts for a single skill" />
+      </IntroReveal>
+      <IntroReveal order={4} fade={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={[
+            styles.drillsRow,
+            { marginLeft: isWide ? -12 : -paddingLeft, marginRight: -paddingRight },
+          ]}
+          contentContainerStyle={{
+            paddingLeft: isWide ? 12 : paddingLeft,
+            paddingRight,
+            gap: 12,
+          }}>
+          {DRILLS.map((drill) => (
+            <DrillCard key={drill.id} drill={drill} onStart={openContent} />
+          ))}
+        </ScrollView>
       </IntroReveal>
 
       {/* Library */}
@@ -169,6 +168,82 @@ export default function PracticeScreen() {
           ))}
         </IntroReveal>
       ))}
+    </>
+  );
+
+  if (isWide) {
+    return (
+      <View style={[styles.twoPaneScreen, { backgroundColor: colors.background }]}>
+        <View style={[styles.wideTopBar, { paddingTop: insets.top + 24, paddingLeft, paddingRight }]}>
+          <IntroReveal order={0}>
+            <Text style={[styles.screenTitle, { color: colors.foreground }]}>Practice</Text>
+          </IntroReveal>
+          <IntroReveal order={0} fade={false}>
+            <HeaderActions streak={stats.streak} />
+          </IntroReveal>
+        </View>
+        <View style={styles.twoPaneBody}>
+          <View style={{ width: insets.left + firstPaneWidth }}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 12,
+                paddingLeft,
+                paddingRight: 12,
+                paddingBottom,
+              }}>
+              {leftColumn}
+            </Animated.ScrollView>
+          </View>
+          <View style={styles.rightColumn}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 12,
+                paddingLeft: 12,
+                paddingRight,
+                paddingBottom,
+              }}>
+              {drillsAndLibrary}
+            </Animated.ScrollView>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Animated.ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      style={{ flex: 1 }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 24,
+        paddingLeft,
+        paddingRight,
+        paddingBottom,
+      }}>
+      <View style={singleColumnStyle}>
+        {/* Same header composition as Home: title left, streak + avatar right
+            (glass capsules → transform-only reveal). */}
+        <View style={styles.header}>
+          <IntroReveal order={0}>
+            <Text style={[styles.screenTitle, { color: colors.foreground }]}>Practice</Text>
+          </IntroReveal>
+          <IntroReveal order={0} fade={false}>
+            <HeaderActions streak={stats.streak} />
+          </IntroReveal>
+        </View>
+
+        {leftColumn}
+        {drillsAndLibrary}
+      </View>
     </Animated.ScrollView>
   );
 }
@@ -197,5 +272,21 @@ const styles = StyleSheet.create({
   },
   sectionBody: {
     marginTop: 8,
+  },
+  twoPaneScreen: {
+    flex: 1,
+  },
+  wideTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 8,
+  },
+  twoPaneBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  rightColumn: {
+    flex: 1,
   },
 });

@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { SkillCard } from '@/components/metrics';
 import { AiCoachingCard } from '@/components/session/ai-coaching-card';
@@ -45,7 +45,7 @@ export default function ResultsScreen() {
   // screen only once `result` exists.
   useMarkInteractive(result != null);
 
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, isWide, firstPaneWidth } = usePaneLayout();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const background = palette[scheme].background;
   const records = useSessionRecords();
@@ -135,56 +135,102 @@ export default function ResultsScreen() {
 
   if (!result) return null;
 
+  const leftColWidth = Math.max(280, firstPaneWidth - 20 - 12);
+
+  const scoreAndPlayback = (
+    <>
+      {/* The DERIVED score, never the persisted one. A session below the
+          scoring floor has no score at all, and `overallScore` would render a
+          confident 0 rather than saying so. */}
+      {sessionScore != null ? (
+        <ScoreGauge
+          score={sessionScore}
+          delta={averageScore != null ? sessionScore - averageScore : undefined}
+        />
+      ) : (
+        <UnscoredNotice
+          title={recordId == null ? "We didn't hear anything" : 'Too short to score'}
+          detail={
+            recordId == null
+              ? 'Check that your mic is enabled and try speaking a little closer to it.'
+              : 'It still counts toward your practice time and your streak.'
+          }
+        />
+      )}
+      <View style={styles.playback}>
+        <PlaybackPill result={result} />
+      </View>
+      {result.mode !== 'scripture' ? (
+        <View style={styles.coaching}>
+          <AiCoachingCard result={result} />
+        </View>
+      ) : null}
+    </>
+  );
+
+  const skillsAndBreakdown = (
+    <>
+      <View style={[styles.skillsHeader, isWide && styles.wideSkillsHeader]}>
+        <Text style={[styles.sectionTitle, { color: palette[scheme].foreground }]}>Skills</Text>
+        <Text style={[styles.sectionSubtitle, { color: scheme === 'dark' ? '#9E9EA6' : '#77777E' }]}>
+          How this session compares to your average
+        </Text>
+      </View>
+      <SkillCard skills={skills} captions={captions} deltas={deltas} />
+      <View style={styles.breakdown}>
+        {result.mode === 'freestyle' ? (
+          <TranscriptCard transcript={result.transcript ?? ''} />
+        ) : (
+          <WordBreakdown words={result.words} />
+        )}
+      </View>
+    </>
+  );
+
   return (
     <View style={[styles.screen, { backgroundColor: background }]}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingTop: insets.top + 62,
-          paddingBottom: insets.bottom + 150,
-          paddingHorizontal: 20,
-        }}>
-        {/* The DERIVED score, never the persisted one. A session below the
-            scoring floor has no score at all, and `overallScore` would render a
-            confident 0 rather than saying so. */}
-        {sessionScore != null ? (
-          <ScoreGauge
-            score={sessionScore}
-            delta={averageScore != null ? sessionScore - averageScore : undefined}
-          />
-        ) : (
-          <UnscoredNotice
-            title={recordId == null ? "We didn't hear anything" : 'Too short to score'}
-            detail={
-              recordId == null
-                ? 'Check that your mic is enabled and try speaking a little closer to it.'
-                : 'It still counts toward your practice time and your streak.'
-            }
-          />
-        )}
-        <View style={styles.playback}>
-          <PlaybackPill result={result} />
-        </View>
-        <View style={styles.skillsHeader}>
-          <Text style={[styles.sectionTitle, { color: palette[scheme].foreground }]}>Skills</Text>
-          <Text style={[styles.sectionSubtitle, { color: scheme === 'dark' ? '#9E9EA6' : '#77777E' }]}>
-            How this session compares to your average
-          </Text>
-        </View>
-        <SkillCard skills={skills} captions={captions} deltas={deltas} />
-        {result.mode !== 'scripture' ? (
-          <View style={styles.coaching}>
-            <AiCoachingCard result={result} />
+      {isWide ? (
+        <View style={styles.twoPaneBody}>
+          <View style={{ width: insets.left + firstPaneWidth }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: insets.top + 62,
+                paddingBottom: insets.bottom + 150,
+                paddingLeft,
+                paddingRight: 12,
+              }}>
+              {scoreAndPlayback}
+            </ScrollView>
           </View>
-        ) : null}
-        <View style={styles.breakdown}>
-          {result.mode === 'freestyle' ? (
-            <TranscriptCard transcript={result.transcript ?? ''} />
-          ) : (
-            <WordBreakdown words={result.words} />
-          )}
+          <View style={styles.rightColumn}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: insets.top + 62,
+                paddingBottom: insets.bottom + 150,
+                paddingLeft: 12,
+                paddingRight,
+              }}>
+              {skillsAndBreakdown}
+            </ScrollView>
+          </View>
         </View>
-      </ScrollView>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingTop: insets.top + 62,
+            paddingBottom: insets.bottom + 150,
+            paddingLeft,
+            paddingRight,
+          }}>
+          {scoreAndPlayback}
+          {skillsAndBreakdown}
+        </ScrollView>
+      )}
 
       <SessionTopBar onDismiss={handleDone}>
         <Text style={[styles.title, { color: palette[scheme].foreground }]}>
@@ -227,5 +273,15 @@ const styles = StyleSheet.create({
   },
   breakdown: {
     marginTop: 28,
+  },
+  twoPaneBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  rightColumn: {
+    flex: 1,
+  },
+  wideSkillsHeader: {
+    marginTop: 0,
   },
 });

@@ -8,10 +8,10 @@ import {
   StyleSheet,
   Text,
   useColorScheme,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { AnimatedDashedBorder } from '@/components/animated-dashed-border';
 import { rarityColor } from '@/components/bible/lexicon-chip';
@@ -34,15 +34,14 @@ import {
   type LexiconEntry,
 } from '@/lib/lexicon';
 
-const COLUMNS = 3;
 const GRID_GAP = 10;
 const SCREEN_PADDING = 20;
 
 /** Percentage widths plus a gap overflow the row, so the tile size is computed
  * from the actual window instead of hoped for. */
-function useTileSize(): number {
-  const { width } = useWindowDimensions();
-  return (width - SCREEN_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) / COLUMNS;
+function useTileSize(columns: number): number {
+  const { safeWidth } = usePaneLayout(SCREEN_PADDING);
+  return (safeWidth - SCREEN_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
 }
 
 /**
@@ -67,13 +66,14 @@ function useTileSize(): number {
  */
 export default function LexiconScreen() {
   useMarkInteractive();
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, isWide } = usePaneLayout(SCREEN_PADDING);
+  const columns = isWide ? 6 : 3;
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
   const metric = metricColors[scheme];
   const hasGlass = isLiquidGlassAvailable();
 
-  const tile = useTileSize();
+  const tile = useTileSize(columns);
   const [suitIndex, setSuitIndex] = useState(0);
   const [selected, setSelected] = useState<LexiconEntry | null>(null);
   const discoveries = useDiscoveries();
@@ -113,25 +113,27 @@ export default function LexiconScreen() {
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({
       length: tile + GRID_GAP,
-      offset: (tile + GRID_GAP) * Math.floor(index / COLUMNS),
+      offset: (tile + GRID_GAP) * Math.floor(index / columns),
       index,
     }),
-    [tile],
+    [columns, tile],
   );
 
   return (
     <>
       <FlatList
+        key={columns}
         style={{ flex: 1, backgroundColor: colors.background }}
         data={entries}
         keyExtractor={(entry) => entry.norm}
         renderItem={renderItem}
         getItemLayout={getItemLayout}
-        numColumns={COLUMNS}
+        numColumns={columns}
         columnWrapperStyle={styles.row}
         contentContainerStyle={{
           paddingTop: insets.top + 16,
-          paddingHorizontal: SCREEN_PADDING,
+          paddingLeft,
+          paddingRight,
           paddingBottom: 140,
         }}
         initialNumToRender={18}

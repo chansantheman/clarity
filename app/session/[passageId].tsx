@@ -47,6 +47,7 @@ export default function PracticeScreen() {
           onRestart={handlers.onRestart}
           onStop={handlers.onStop}
           onErrorDismiss={handlers.onErrorDismiss}
+          docked={handlers.docked}
         />
       )}
     />

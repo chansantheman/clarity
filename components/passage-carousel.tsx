@@ -9,9 +9,10 @@ import {
   StyleSheet,
   Text,
   useColorScheme,
-  useWindowDimensions,
   View,
 } from 'react-native';
+
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -67,6 +68,8 @@ export type PassageCarouselProps = {
   /** The consuming screen's content padding; the carousel bleeds past it
    * edge-to-edge and re-pads its content so cards align with the column. */
   horizontalPadding?: number;
+  /** Optional pane width override when embedded inside a two-pane column. */
+  containerWidth?: number;
 };
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
@@ -75,12 +78,17 @@ export function PassageCarousel({
   items,
   onStart,
   horizontalPadding = 20,
+  containerWidth,
 }: PassageCarouselProps) {
-  const { width: screenWidth } = useWindowDimensions();
-  const itemWidth = (screenWidth - horizontalPadding * 2) / VISIBLE_RATIO;
-  // Inset by the item gap so the first card's VISUAL edge (inside its 6pt
-  // gap padding) lines up with the consuming screen's content column.
-  const edgePadding = horizontalPadding - ITEM_GAP;
+  const { insets, safeWidth } = usePaneLayout(horizontalPadding);
+  const availableWidth = containerWidth ?? safeWidth;
+  const itemWidth = (availableWidth - horizontalPadding * 2) / VISIBLE_RATIO;
+  const edgePaddingLeft = horizontalPadding - ITEM_GAP;
+  // When full-width with a vertical side rail, bleed all the way to the
+  // screen edge so cards flow cleanly underneath the clear Liquid Glass rail.
+  const rightBleed = containerWidth == null ? insets.right + horizontalPadding : horizontalPadding;
+  const leftBleed = containerWidth == null ? insets.left + horizontalPadding : horizontalPadding;
+  const edgePaddingRight = rightBleed - ITEM_GAP;
 
   // Single source of truth for every card's scale/blur interpolation.
   const scrollX = useSharedValue(0);
@@ -96,11 +104,11 @@ export function PassageCarousel({
       showsHorizontalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
-      // overflow:visible — a ScrollView clips to its bounds by default, and
-      // the cards' glass shadows (plus the interactive press response) extend
-      // past the 6pt item gap. Same fix as the drills row on Practice.
-      style={{ marginHorizontal: -horizontalPadding, overflow: 'visible' }}
-      contentContainerStyle={{ paddingHorizontal: edgePadding }}>
+      style={{ marginLeft: -leftBleed, marginRight: -rightBleed, overflow: 'visible' }}
+      contentContainerStyle={{
+        paddingLeft: leftBleed - ITEM_GAP,
+        paddingRight: edgePaddingRight,
+      }}>
       {items.map((item, index) => (
         <PassageCard
           key={item.id}
@@ -108,8 +116,8 @@ export function PassageCarousel({
           index={index}
           scrollX={scrollX}
           itemWidth={itemWidth}
-          screenWidth={screenWidth}
-          edgePadding={edgePadding}
+          screenWidth={availableWidth}
+          edgePadding={edgePaddingLeft}
           onStart={onStart}
         />
       ))}

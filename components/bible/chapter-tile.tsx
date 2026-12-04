@@ -15,9 +15,11 @@ export type ChapterTileProps = {
   words: number;
   progress: ChapterProgressView;
   onPress: (ref: BibleRef) => void;
+  /** Explicit tile width for multi-column grids; defaults to 48% two-column layout. */
+  width?: number;
 };
 
-export function ChapterTile({ ref, title, words, progress, onPress }: ChapterTileProps) {
+export function ChapterTile({ ref, title, words, progress, onPress, width }: ChapterTileProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const hasGlass = isLiquidGlassAvailable();
   const theme = scheme === 'dark'
@@ -51,7 +53,7 @@ export function ChapterTile({ ref, title, words, progress, onPress }: ChapterTil
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress(ref);
       }}
-      style={styles.pressable}>
+      style={width != null ? { width } : styles.pressable}>
       {hasGlass ? (
         <GlassView glassEffectStyle="regular" isInteractive style={[styles.tile, { backgroundColor: theme.glass }]}>{body}</GlassView>
       ) : (

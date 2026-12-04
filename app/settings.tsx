@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { ClearOfSides } from '@/components/clear-of-sides';
 import { router, Stack } from 'expo-router';
 import {
   ArrowRight,
@@ -193,11 +194,12 @@ export default function SettingsScreen() {
 
   return (
     <>
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
+      <ClearOfSides style={{ backgroundColor: colors.background }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}>
         <SectionTitle>DAILY GOAL</SectionTitle>
         <Card>
           <View style={styles.goalBody}>
@@ -381,7 +383,8 @@ export default function SettingsScreen() {
             caption="Bundled on device. Nothing you read is sent anywhere."
           />
         </Card>
-      </ScrollView>
+        </ScrollView>
+      </ClearOfSides>
 
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.View hidesSharedBackground>

@@ -23,7 +23,7 @@ import Animated, {
   type AnimatedStyle,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { railEdgeOffset, usePaneLayout } from '@/hooks/use-pane-layout';
 import type { TabListProps, TabTriggerSlotProps } from 'expo-router/ui';
 
 import { fonts } from '@/constants/fonts';
@@ -41,6 +41,10 @@ const MINIMIZED_HEIGHT = 44;
 const ITEM_WIDTH_EXPANDED = 80;
 const ITEM_WIDTH_MINIMIZED = 58;
 /** Inner inset between the capsule wall and the tab items. */
+const VERTICAL_WIDTH = 56;
+const VERTICAL_ITEM_HEIGHT = 48;
+const VERTICAL_PAD_V = 4;
+const VERTICAL_HIGHLIGHT_SIZE = 48;
 const ROW_PAD_H = 4;
 const LABEL_HEIGHT = 13;
 const ICON_SIZE = 21;
@@ -77,7 +81,7 @@ const DARK_THEME: GlassTabBarTheme = {
   activeTint: '#FFFFFF',
   inactiveTint: '#9E9EA6',
   highlight: 'rgba(255,255,255,0.14)',
-  glassTint: 'rgba(10,10,12,0.55)',
+  glassTint: 'transparent',
   solidFallback: 'rgba(18,18,20,0.94)',
 };
 
@@ -85,7 +89,7 @@ const LIGHT_THEME: GlassTabBarTheme = {
   activeTint: '#111114',
   inactiveTint: '#77777E',
   highlight: 'rgba(0,0,0,0.07)',
-  glassTint: 'rgba(255,255,255,0.45)',
+  glassTint: 'transparent',
   solidFallback: 'rgba(244,244,246,0.96)',
 };
 
@@ -100,6 +104,7 @@ type BarContextValue = {
   slideIndex: SharedValue<number>;
   isDragging: SharedValue<boolean>;
   theme: GlassTabBarTheme;
+  vertical: boolean;
 };
 
 const BarContext = createContext<BarContextValue | null>(null);
@@ -129,7 +134,8 @@ export function GlassTabBar({
   entranceStyle,
   ...props
 }: GlassTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const { insets, isVerticalRail } = usePaneLayout();
+  const railOnLeft = insets.left >= 60 && insets.right < 60;
   const scheme = useColorScheme();
   const minimized = useMinimizeState();
   const progress = minimized.progress;
@@ -171,9 +177,17 @@ export function GlassTabBar({
       return Math.min(Math.max(raw, 0), tabCount - 1);
     };
 
+    const indexAtY = (y: number) => {
+      'worklet';
+      const raw = (y - VERTICAL_PAD_V) / VERTICAL_ITEM_HEIGHT - 0.5;
+      return Math.min(Math.max(raw, 0), tabCount - 1);
+    };
+
     const pan = Gesture.Pan()
-      .activeOffsetX([-6, 6])
-      .failOffsetY([-14, 14])
+      .activeOffsetX(isVerticalRail ? [-999, 999] : [-6, 6])
+      .failOffsetY(isVerticalRail ? [-999, 999] : [-14, 14])
+      .activeOffsetY(isVerticalRail ? [-6, 6] : [-999, 999])
+      .failOffsetX(isVerticalRail ? [-14, 14] : [-999, 999])
       .onStart(() => {
         isDragging.value = true;
         lastTicked.value = Math.round(slideIndex.value);
@@ -181,7 +195,7 @@ export function GlassTabBar({
         setMinimized(minimized, 0);
       })
       .onUpdate((event) => {
-        const index = indexAtX(event.x, progress.value);
+        const index = isVerticalRail ? indexAtY(event.y) : indexAtX(event.x, progress.value);
         slideIndex.value = index;
 
         const rounded = Math.round(index);
@@ -211,14 +225,16 @@ export function GlassTabBar({
         if (!success) {
           return;
         }
-        const index = Math.round(indexAtX(event.x, progress.value));
+        const index = Math.round(
+          isVerticalRail ? indexAtY(event.y) : indexAtX(event.x, progress.value),
+        );
         slideIndex.value = withSpring(index, SLIDE_SPRING);
         setMinimized(minimized, 0);
         runOnJS(selectIndex)(index);
       });
 
     return Gesture.Race(pan, tap);
-  }, [tabCount, selectIndex, tick, isDragging, lastTicked, slideIndex, minimized, progress]);
+  }, [isVerticalRail, tabCount, selectIndex, tick, isDragging, lastTicked, slideIndex, minimized, progress]);
 
   const barStyle = useAnimatedStyle(() => {
     const height = interpolate(
@@ -285,9 +301,18 @@ export function GlassTabBar({
 
   const bottomOffset = Math.max(insets.bottom - 16, 12);
   const barContext = useMemo(
-    () => ({ slideIndex, isDragging, theme }),
-    [slideIndex, isDragging, theme],
+    () => ({ slideIndex, isDragging, theme, vertical: isVerticalRail }),
+    [slideIndex, isDragging, theme, isVerticalRail],
   );
+
+  const verticalHighlightStyle = useAnimatedStyle(() => ({
+    width: VERTICAL_HIGHLIGHT_SIZE,
+    height: VERTICAL_HIGHLIGHT_SIZE,
+    borderRadius: VERTICAL_HIGHLIGHT_SIZE / 2,
+    left: (VERTICAL_WIDTH - VERTICAL_HIGHLIGHT_SIZE) / 2,
+    top: 0,
+    transform: [{ translateY: VERTICAL_PAD_V + VERTICAL_ITEM_HEIGHT * slideIndex.value }],
+  }));
 
   const barContent = (
     <>
@@ -299,20 +324,79 @@ export function GlassTabBar({
             backgroundColor: theme.highlight,
             borderCurve: 'continuous',
           },
-          highlightStyle,
+          isVerticalRail ? verticalHighlightStyle : highlightStyle,
         ]}
       />
       <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: ROW_PAD_H,
-        }}>
+        style={
+          isVerticalRail
+            ? {
+                flex: 1,
+                flexDirection: 'column',
+                alignItems: 'center',
+                paddingVertical: VERTICAL_PAD_V,
+              }
+            : {
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: ROW_PAD_H,
+              }
+        }>
         <BarContext.Provider value={barContext}>{children}</BarContext.Provider>
       </View>
     </>
   );
+
+  if (isVerticalRail) {
+    const verticalHeight = tabCount * VERTICAL_ITEM_HEIGHT + VERTICAL_PAD_V * 2;
+    const edgeOffset = railEdgeOffset(
+      railOnLeft ? insets.left : insets.right,
+      VERTICAL_WIDTH,
+    );
+
+    return (
+      <Animated.View
+        {...props}
+        pointerEvents="box-none"
+        style={[
+          {
+            position: 'absolute',
+            bottom: Math.max(insets.bottom, 16),
+            ...(railOnLeft ? { left: edgeOffset } : { right: edgeOffset }),
+          },
+          entranceStyle,
+        ]}>
+        <GestureDetector gesture={gesture}>
+          {isLiquidGlassAvailable() ? (
+            <GlassView
+              glassEffectStyle="clear"
+              isInteractive
+              style={{
+                width: VERTICAL_WIDTH,
+                height: verticalHeight,
+                borderRadius: VERTICAL_WIDTH / 2,
+                borderCurve: 'continuous',
+                backgroundColor: theme.glassTint,
+              }}>
+              {barContent}
+            </GlassView>
+          ) : (
+            <View
+              style={{
+                width: VERTICAL_WIDTH,
+                height: verticalHeight,
+                borderRadius: VERTICAL_WIDTH / 2,
+                borderCurve: 'continuous',
+                backgroundColor: theme.solidFallback,
+              }}>
+              {barContent}
+            </View>
+          )}
+        </GestureDetector>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View
@@ -333,14 +417,19 @@ export function GlassTabBar({
       />
       <View
         pointerEvents="box-none"
-        style={{ alignItems: 'center', marginBottom: bottomOffset }}>
+        style={{
+          alignItems: 'center',
+          marginBottom: bottomOffset,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}>
         <GestureDetector gesture={gesture}>
           {/* The glass view IS the bar container: touches on the tabs land
               inside its native bounds, so `isInteractive` responds to presses.
               As a detached sibling it never receives them. */}
           {isLiquidGlassAvailable() ? (
             <AnimatedGlassView
-              glassEffectStyle="regular"
+              glassEffectStyle="clear"
               isInteractive
               style={[
                 { backgroundColor: theme.glassTint, borderCurve: 'continuous' },
@@ -439,30 +528,46 @@ export function GlassTabButton({
         onPress?.(event);
       }}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View
-        style={[
-          { alignSelf: 'stretch', alignItems: 'center', paddingTop: ITEM_PAD_V, overflow: 'hidden' },
-          boxStyle,
-        ]}>
-        {/* Inactive glyph underneath, active glyph crossfading on top. */}
-        <View>
-          <TabGlyph item={item} tint={theme.inactiveTint} />
-          <Animated.View
-            style={[
-              StyleSheet.absoluteFill,
-              { alignItems: 'center', justifyContent: 'center' },
-              activeGlyphStyle,
-            ]}>
-            <TabGlyph item={item} tint={theme.activeTint} />
-          </Animated.View>
+      {bar?.vertical ? (
+        <View style={{ height: VERTICAL_ITEM_HEIGHT, alignItems: 'center', justifyContent: 'center' }}>
+          <View>
+            <TabGlyph item={item} tint={theme.inactiveTint} />
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { alignItems: 'center', justifyContent: 'center' },
+                activeGlyphStyle,
+              ]}>
+              <TabGlyph item={item} tint={theme.activeTint} />
+            </Animated.View>
+          </View>
         </View>
-        {/* Fades out and is clipped by the shrinking box — no layout anim. */}
-        <Animated.Text
-          numberOfLines={1}
-          style={[{ fontSize: 9.5, fontFamily: fonts.semibold, marginTop: ITEM_GAP }, labelStyle]}>
-          {item.label}
-        </Animated.Text>
-      </Animated.View>
+      ) : (
+        <Animated.View
+          style={[
+            { alignSelf: 'stretch', alignItems: 'center', paddingTop: ITEM_PAD_V, overflow: 'hidden' },
+            boxStyle,
+          ]}>
+          {/* Inactive glyph underneath, active glyph crossfading on top. */}
+          <View>
+            <TabGlyph item={item} tint={theme.inactiveTint} />
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { alignItems: 'center', justifyContent: 'center' },
+                activeGlyphStyle,
+              ]}>
+              <TabGlyph item={item} tint={theme.activeTint} />
+            </Animated.View>
+          </View>
+          {/* Fades out and is clipped by the shrinking box — no layout anim. */}
+          <Animated.Text
+            numberOfLines={1}
+            style={[{ fontSize: 9.5, fontFamily: fonts.semibold, marginTop: ITEM_GAP }, labelStyle]}>
+            {item.label}
+          </Animated.Text>
+        </Animated.View>
+      )}
     </Pressable>
   );
 }

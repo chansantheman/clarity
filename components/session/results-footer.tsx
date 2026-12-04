@@ -46,7 +46,16 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
         tint={scheme}
         style={[styles.blur, { top: -CHROME_BLUR_BLEED }]}
       />
-      <View style={[styles.row, { paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
+      <View
+        style={[
+          styles.row,
+          {
+            paddingBottom: insets.bottom + 8,
+            paddingLeft: insets.left + 20,
+            paddingRight: insets.right + 20,
+          },
+        ]}
+        pointerEvents="box-none">
         <PressableScale onPress={onRetry} active={!hasGlass} style={styles.pillWrap}>
           {hasGlass ? (
             <GlassView glassEffectStyle="regular" isInteractive style={styles.pill}>
@@ -94,7 +103,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: 12,
-    paddingHorizontal: 20,
   },
   pillWrap: {
     flex: 1,

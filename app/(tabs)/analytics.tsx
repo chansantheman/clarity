@@ -3,7 +3,7 @@ import { Award, BadgeCheck, BookOpen, Clock, Flame, Gem, Mic, Star, TrendingUp }
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { RecordsCard, type RecordRow } from '@/components/analytics/records-card';
 import { SpeakingScoreCard } from '@/components/analytics/speaking-score-card';
@@ -47,7 +47,7 @@ export default function AnalyticsScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, paddingBottom, isWide, singleColumnStyle, firstPaneWidth } = usePaneLayout();
   const dark = useColorScheme() === 'dark';
   const colors = dark ? palette.dark : palette.light;
   const subtitleColor = dark ? '#9E9EA6' : '#77777E';
@@ -139,8 +139,9 @@ export default function AnalyticsScreen() {
     style: { flex: 1 },
     contentContainerStyle: {
       paddingTop: insets.top + 24,
-      paddingHorizontal: 20,
-      paddingBottom: 140,
+      paddingLeft,
+      paddingRight,
+      paddingBottom,
     },
   } as const;
 
@@ -161,11 +162,10 @@ export default function AnalyticsScreen() {
 
   const chartTruncated = windowDays > summary.days.length;
   const rangeLabel = RANGES[range].toLowerCase();
+  const leftColWidth = Math.max(280, firstPaneWidth - 20 - 12);
 
-  return (
-    <Animated.ScrollView {...scroll}>
-      {header}
-
+  const scoreAndSkills = (
+    <>
       <IntroReveal order={2} fade={false} style={styles.sectionCard}>
         <SpeakingScoreCard
           score={summary.score}
@@ -192,9 +192,13 @@ export default function AnalyticsScreen() {
           deltas={summary.skillDeltas}
         />
       </IntroReveal>
+    </>
+  );
 
+  const countersAndRecords = (
+    <>
       <IntroReveal order={5}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+        <Text style={[styles.sectionTitle, isWide && styles.wideFirstSection, { color: colors.foreground }]}>
           {range === 0 ? 'This week' : range === 1 ? 'This month' : 'All time'}
         </Text>
         <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
@@ -291,6 +295,59 @@ export default function AnalyticsScreen() {
           </IntroReveal>
         </>
       )}
+    </>
+  );
+
+  if (isWide) {
+    return (
+      <View style={[styles.twoPaneScreen, { backgroundColor: colors.background }]}>
+        <View style={{ paddingTop: insets.top + 24, paddingLeft, paddingRight, paddingBottom: 8 }}>
+          {header}
+        </View>
+        <View style={styles.twoPaneBody}>
+          <View style={{ width: insets.left + firstPaneWidth }}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 4,
+                paddingLeft,
+                paddingRight: 12,
+                paddingBottom,
+              }}>
+              {scoreAndSkills}
+            </Animated.ScrollView>
+          </View>
+          <View style={styles.rightColumn}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 4,
+                paddingLeft: 12,
+                paddingRight,
+                paddingBottom,
+              }}>
+              {countersAndRecords}
+            </Animated.ScrollView>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Animated.ScrollView {...scroll}>
+      <View style={singleColumnStyle}>
+        {header}
+
+        {scoreAndSkills}
+        {countersAndRecords}
+      </View>
     </Animated.ScrollView>
   );
 }
@@ -330,5 +387,18 @@ const styles = StyleSheet.create({
   counterRow: {
     flexDirection: 'row',
     gap: 10,
+  },
+  twoPaneScreen: {
+    flex: 1,
+  },
+  twoPaneBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  rightColumn: {
+    flex: 1,
+  },
+  wideFirstSection: {
+    marginTop: 12,
   },
 });

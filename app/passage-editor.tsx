@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { ClearOfSides } from '@/components/clear-of-sides';
 import { PressableScale } from '@/components/pressable-scale';
 import { SegmentedControl } from '@/components/segmented-control';
 import { palette } from '@/constants/colors';
@@ -131,13 +132,14 @@ export default function PassageEditorScreen() {
 
   return (
     <>
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentInsetAdjustmentBehavior="automatic"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+      <ClearOfSides style={{ backgroundColor: colors.background }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
         <EditorCard>
           <Text style={[styles.caption, { color: theme.secondary }]}>Title</Text>
           <TextInput
@@ -212,7 +214,8 @@ export default function PassageEditorScreen() {
             </View>
           )}
         </PressableScale>
-      </ScrollView>
+        </ScrollView>
+      </ClearOfSides>
 
       {/* Custom title on the LEFT of the header bar (iOS centers regular
           titles), vertically centered via the fixed-size toolbar view.

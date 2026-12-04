@@ -4,7 +4,9 @@ import { AudioLines, BookOpen, ChartColumn, Home } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { VerticalRailActions } from '@/components/header-actions';
 import { useIntroRevealStyle } from '@/components/splash';
+import { useDerivedStats } from '@/hooks/use-session-history';
 
 import {
   GlassTabBar,
@@ -38,6 +40,7 @@ function StatusBarBlur() {
 
 export default function TabsLayout() {
   const router = useRouter();
+  const stats = useDerivedStats();
   // Transform-only (fade: false): the liquid-glass pill breaks under animated
   // opacity, so the bar slides up from fully below the screen instead.
   const entranceStyle = useIntroRevealStyle(0, 130, false);
@@ -46,6 +49,7 @@ export default function TabsLayout() {
       <Tabs>
         <TabSlot style={{ height: '100%' }} renderFn={renderFadingTabScreen} />
         <StatusBarBlur />
+        <VerticalRailActions streak={stats.streak} />
         {/* TabList must stay a direct child of Tabs (the trigger parser skips
             wrapper components), so the intro entrance is passed in as a style:
             the bar rises in at slot 0 with the home header. */}

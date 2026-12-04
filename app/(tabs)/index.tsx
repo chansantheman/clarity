@@ -3,7 +3,7 @@ import { BookOpen, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { ChapterHistoryRow } from '@/components/bible/chapter-history-row';
 import { LexiconCard } from '@/components/bible/lexicon-card';
@@ -77,7 +77,7 @@ export default function HomeScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, paddingBottom, isWide, singleColumnStyle, firstPaneWidth } = usePaneLayout();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const dark = scheme === 'dark';
   const colors = palette[scheme];
@@ -155,29 +155,11 @@ export default function HomeScreen() {
   const { toMaster } = useWords(5);
 
   const subtitleColor = dark ? '#9E9EA6' : '#77777E';
+  // Size the left column so the 24pt gutter between panes lands on the fold.
+  const leftColWidth = Math.max(280, firstPaneWidth - 20 - 12);
 
-  return (
-    <Animated.ScrollView
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      style={{ flex: 1 }}
-      contentContainerStyle={{
-        paddingTop: insets.top + 24,
-        paddingHorizontal: 20,
-        paddingBottom: 140,
-      }}>
-      {/* Intro stagger: chrome (header, slot 0 with the tab bar) first, then
-          the content cascades top-to-bottom. Anything holding a GlassView
-          animates transform-only (fade: false) — glass breaks under animated
-          opacity — and gets its fade-in from the splash overlay instead. */}
-      <View style={styles.header}>
-        <IntroReveal order={0}>
-          <Text style={[styles.greeting, { color: colors.foreground }]}>{greeting(now)}</Text>
-        </IntroReveal>
-        <IntroReveal order={0} fade={false}>
-          <HeaderActions streak={stats.streak} />
-        </IntroReveal>
-      </View>
+  const todayColumn = (
+    <>
       <IntroReveal order={1}>
         <WeeklyProgress todayProgress={stats.todayProgress} history={stats.weeklyHistory} />
       </IntroReveal>
@@ -198,15 +180,23 @@ export default function HomeScreen() {
       <IntroReveal order={4} fade={false}>
         <PassageCarousel
           items={carousel}
+          horizontalPadding={isWide ? 0 : 20}
+          containerWidth={isWide ? leftColWidth : undefined}
           onStart={(item) => {
             const target = upNextItems.find((candidate) => formatRef(candidate.ref) === item.id);
             if (target) openChapter(target.ref, target.fromVerse);
           }}
         />
       </IntroReveal>
+    </>
+  );
 
+  const progressColumn = (
+    <>
       <IntroReveal order={5}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Recently spoken</Text>
+        <Text style={[styles.sectionTitle, isWide && styles.wideFirstSection, { color: colors.foreground }]}>
+          Recently spoken
+        </Text>
         <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
           The last chapters you read aloud
         </Text>
@@ -311,6 +301,84 @@ export default function HomeScreen() {
           </IntroReveal>
         </>
       )}
+    </>
+  );
+
+  if (isWide) {
+    return (
+      <View style={[styles.twoPaneScreen, { backgroundColor: colors.background }]}>
+        <View style={[styles.wideTopBar, { paddingTop: insets.top + 24, paddingLeft, paddingRight }]}>
+          <IntroReveal order={0}>
+            <Text style={[styles.greeting, { color: colors.foreground }]}>{greeting(now)}</Text>
+          </IntroReveal>
+          <IntroReveal order={0} fade={false}>
+            <HeaderActions streak={stats.streak} />
+          </IntroReveal>
+        </View>
+        <View style={styles.twoPaneBody}>
+          <View style={{ width: insets.left + firstPaneWidth }}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 12,
+                paddingLeft,
+                paddingRight: 12,
+                paddingBottom,
+              }}>
+              {todayColumn}
+            </Animated.ScrollView>
+          </View>
+          <View style={styles.rightColumn}>
+            <Animated.ScrollView
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                paddingTop: 12,
+                paddingLeft: 12,
+                paddingRight,
+                paddingBottom,
+              }}>
+              {progressColumn}
+            </Animated.ScrollView>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Animated.ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      style={{ flex: 1 }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 24,
+        paddingLeft,
+        paddingRight,
+        paddingBottom,
+      }}>
+      {/* Intro stagger: chrome (header, slot 0 with the tab bar) first, then
+          the content cascades top-to-bottom. Anything holding a GlassView
+          animates transform-only (fade: false) — glass breaks under animated
+          opacity — and gets its fade-in from the splash overlay instead. */}
+      <View style={singleColumnStyle}>
+        <View style={styles.header}>
+          <IntroReveal order={0}>
+            <Text style={[styles.greeting, { color: colors.foreground }]}>{greeting(now)}</Text>
+          </IntroReveal>
+          <IntroReveal order={0} fade={false}>
+            <HeaderActions streak={stats.streak} />
+          </IntroReveal>
+        </View>
+
+        {todayColumn}
+        {progressColumn}
+      </View>
     </Animated.ScrollView>
   );
 }
@@ -350,5 +418,24 @@ const styles = StyleSheet.create({
   seeAll: {
     fontSize: 15,
     fontFamily: fonts.semibold,
+  },
+  twoPaneScreen: {
+    flex: 1,
+  },
+  wideTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 8,
+  },
+  twoPaneBody: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  rightColumn: {
+    flex: 1,
+  },
+  wideFirstSection: {
+    marginTop: 0,
   },
 });

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { ClearOfSides } from '@/components/clear-of-sides';
 import { EmptyStateCard } from '@/components/empty-state-card';
 import { PressableScale } from '@/components/pressable-scale';
 import { SectionHeader } from '@/components/practice/section-header';
@@ -107,9 +108,10 @@ export default function TranslationPickerScreen() {
           ),
         }}
       />
-      <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+      <ClearOfSides style={{ backgroundColor: colors.background }}>
+        <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.caption} />
       }
@@ -189,6 +191,7 @@ export default function TranslationPickerScreen() {
         </>
       )}
       </ScrollView>
+      </ClearOfSides>
     </>
   );
 }

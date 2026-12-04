@@ -31,6 +31,8 @@ export type BibleControlsProps = {
   /** When false the finished pill waits for a tap instead of rolling on after
    * three seconds, and the countdown hairline is not drawn. Settings owns it. */
   autoAdvance?: boolean;
+  /** When true, renders inline for the wide two-pane right margin instead of fixed to the bottom. */
+  docked?: boolean;
 };
 
 export function BibleControls({
@@ -46,6 +48,7 @@ export function BibleControls({
   onDismiss,
   onContinue,
   autoAdvance = true,
+  docked = false,
 }: BibleControlsProps) {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -121,20 +124,43 @@ export function BibleControls({
     </View>
   );
 
+  const glassCard = (
+    <View style={styles.card}>
+      {hasGlass ? <GlassView glassEffectStyle="regular" style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCard }]} /> : <View style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCardSolid }]} />}
+      {card}
+    </View>
+  );
+
+  if (docked) return glassCard;
+
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
-      <ProgressiveBlur direction="bottom" tint={scheme} style={[styles.blur, { top: -CHROME_BLUR_BLEED, bottom: -(insets.bottom + 8) }]} />
-      <View style={styles.card}>
-        {hasGlass ? <GlassView glassEffectStyle="regular" style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCard }]} /> : <View style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCardSolid }]} />}
-        {card}
-      </View>
+    <View
+      style={[
+        styles.wrap,
+        { bottom: insets.bottom + 8, left: insets.left + 12, right: insets.right + 12 },
+      ]}
+      pointerEvents="box-none">
+      <ProgressiveBlur
+        direction="bottom"
+        tint={scheme}
+        style={[
+          styles.blur,
+          {
+            top: -CHROME_BLUR_BLEED,
+            bottom: -(insets.bottom + 8),
+            left: -(insets.left + 12),
+            right: -(insets.right + 12),
+          },
+        ]}
+      />
+      {glassCard}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 12, right: 12 },
-  blur: { position: 'absolute', left: -12, right: -12 },
+  wrap: { position: 'absolute' },
+  blur: { position: 'absolute' },
   card: { borderRadius: 40, borderCurve: 'continuous', overflow: 'hidden' },
   shape: { borderRadius: 40, borderCurve: 'continuous' },
   cardContent: { padding: 16 },

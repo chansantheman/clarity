@@ -8,10 +8,10 @@ import {
   StyleSheet,
   Text,
   useColorScheme,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 
 import { BadgeGhost, BadgeSeal } from '@/components/badges/badge-seal';
 import { BadgeSheet } from '@/components/badges/badge-sheet';
@@ -29,16 +29,15 @@ import {
 import { useBadgeStates } from '@/hooks/use-badges';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 
-const COLUMNS = 3;
 const GRID_GAP = 12;
 const SCREEN_PADDING = 20;
 /** Two caption lines at 12/11pt plus their margins. Fixed so `getItemLayout` can
  * do its job — a grid that has to measure cannot jump to a row. */
 const CAPTION_HEIGHT = 46;
 
-function useTileSize(): number {
-  const { width } = useWindowDimensions();
-  return (width - SCREEN_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) / COLUMNS;
+function useTileSize(columns: number): number {
+  const { safeWidth } = usePaneLayout(SCREEN_PADDING);
+  return (safeWidth - SCREEN_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
 }
 
 /**
@@ -63,13 +62,14 @@ function useTileSize(): number {
  */
 export default function BadgesScreen() {
   useMarkInteractive();
-  const insets = useSafeAreaInsets();
+  const { insets, paddingLeft, paddingRight, isWide } = usePaneLayout(SCREEN_PADDING);
+  const columns = isWide ? 4 : 3;
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = palette[scheme];
   const metric = metricColors[scheme];
   const hasGlass = isLiquidGlassAvailable();
 
-  const tile = useTileSize();
+  const tile = useTileSize(columns);
   const [familyIndex, setFamilyIndex] = useState(0);
   const [selected, setSelected] = useState<BadgeState | null>(null);
 
@@ -109,25 +109,27 @@ export default function BadgesScreen() {
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({
       length: tile + CAPTION_HEIGHT + GRID_GAP,
-      offset: (tile + CAPTION_HEIGHT + GRID_GAP) * Math.floor(index / COLUMNS),
+      offset: (tile + CAPTION_HEIGHT + GRID_GAP) * Math.floor(index / columns),
       index,
     }),
-    [tile],
+    [columns, tile],
   );
 
   return (
     <>
       <FlatList
+        key={columns}
         style={{ flex: 1, backgroundColor: colors.background }}
         data={inFamily}
         keyExtractor={(state) => state.badge.id}
         renderItem={renderItem}
         getItemLayout={getItemLayout}
-        numColumns={COLUMNS}
+        numColumns={columns}
         columnWrapperStyle={styles.row}
         contentContainerStyle={{
           paddingTop: insets.top + 16,
-          paddingHorizontal: SCREEN_PADDING,
+          paddingLeft,
+          paddingRight,
           paddingBottom: 140,
         }}
         initialNumToRender={12}
