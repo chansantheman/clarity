@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 12,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
     letterSpacing: 1,
   },
   tableRow: {
@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   },
   versionText: {
     fontSize: 17,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
     letterSpacing: 0.5,
     color: WINDOW_DIGIT,
   },
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   slotText: {
-    fontFamily: fonts.heavy,
+    ...fonts.heavy,
     letterSpacing: -0.5,
   },
   sheen: {
@@ -685,7 +685,7 @@ const styles = StyleSheet.create({
   },
   reelLabel: {
     fontSize: 10,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
     letterSpacing: 0.8,
     textAlign: 'center',
   },
@@ -739,6 +739,6 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 17,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
   },
 });

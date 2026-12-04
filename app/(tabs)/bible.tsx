@@ -9,7 +9,7 @@ import { BadgesCard } from '@/components/badges/badges-card';
 import { BookChaptersPanel, chapterTileWidth } from '@/components/bible/book-chapters-panel';
 import { BookRow } from '@/components/bible/book-row';
 import { ContinueCard } from '@/components/bible/continue-card';
-import { SectionHeader } from '@/components/practice/section-header';
+import { SectionHeader } from '@/components/ui';
 import { SegmentedControl } from '@/components/segmented-control';
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   rightPane: { flex: 1 },
   rightTopActions: { alignItems: 'flex-end', marginBottom: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  screenTitle: { fontSize: 34, fontFamily: fonts.bold, letterSpacing: -0.5 },
+  screenTitle: { fontSize: 34, ...fonts.bold, letterSpacing: -0.5 },
   card: { marginTop: 20 },
   segmented: { marginTop: 18 },
 });

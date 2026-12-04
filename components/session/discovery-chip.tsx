@@ -122,5 +122,5 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 14,
   },
-  word: { fontSize: 14, fontFamily: fonts.semibold },
+  word: { fontSize: 14, ...fonts.semibold },
 });

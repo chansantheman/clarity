@@ -96,9 +96,9 @@ export function BookChaptersPanel({
 
 const styles = StyleSheet.create({
   paneHeader: { marginBottom: 2 },
-  title: { fontSize: 28, fontFamily: fonts.bold, letterSpacing: -0.4 },
-  subtitle: { fontSize: 15, fontFamily: fonts.regular, marginTop: 4 },
+  title: { fontSize: 28, ...fonts.bold, letterSpacing: -0.4 },
+  subtitle: { fontSize: 15, ...fonts.regular, marginTop: 4 },
   control: { marginTop: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: CHAPTER_GRID_GAP, marginTop: 12 },
-  empty: { fontSize: 15, fontFamily: fonts.regular, textAlign: 'center', marginTop: 28 },
+  empty: { fontSize: 15, ...fonts.regular, textAlign: 'center', marginTop: 28 },
 });

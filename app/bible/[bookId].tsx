@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   headerCopy: { flex: 1 },
-  title: { fontSize: 34, fontFamily: fonts.bold, letterSpacing: -0.5 },
-  subtitle: { fontSize: 15, fontFamily: fonts.regular, marginTop: 4 },
+  title: { fontSize: 34, ...fonts.bold, letterSpacing: -0.5 },
+  subtitle: { fontSize: 15, ...fonts.regular, marginTop: 4 },
 });

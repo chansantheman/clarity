@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 12,
   },
-  summary: { fontSize: 15, fontFamily: fonts.semibold },
+  summary: { fontSize: 15, ...fonts.semibold },
   openPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -178,15 +178,15 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     borderCurve: 'continuous',
   },
-  openLabel: { fontSize: 14, fontFamily: fonts.semibold },
+  openLabel: { fontSize: 14, ...fonts.semibold },
   seals: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
     paddingHorizontal: 18,
   },
-  sealName: { fontSize: 11, fontFamily: fonts.semibold, marginTop: 6 },
-  emptyCopy: { flex: 1, fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
+  sealName: { fontSize: 11, ...fonts.semibold, marginTop: 6 },
+  emptyCopy: { flex: 1, fontSize: 13, ...fonts.regular, lineHeight: 18 },
   nextBlock: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   nextCopy: { flex: 1, gap: 2 },
-  nextLabel: { fontSize: 15, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  nextCriterion: { fontSize: 13, fontFamily: fonts.regular },
+  nextLabel: { fontSize: 15, ...fonts.semibold, letterSpacing: -0.2 },
+  nextCriterion: { fontSize: 13, ...fonts.regular },
   meter: { width: 70 },
 });

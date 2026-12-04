@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 26, borderCurve: 'continuous', marginTop: 12 },
   thumb: { width: 56, height: 56, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
   textCol: { flex: 1, gap: 3 },
-  title: { fontSize: 17, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  meta: { fontSize: 13, fontFamily: fonts.regular },
+  title: { fontSize: 17, ...fonts.semibold, letterSpacing: -0.2 },
+  meta: { fontSize: 13, ...fonts.regular },
 });

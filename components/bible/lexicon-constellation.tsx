@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     paddingTop: 12,
   },
-  summary: { fontSize: 15, fontFamily: fonts.semibold },
+  summary: { fontSize: 15, ...fonts.semibold },
   openPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     borderCurve: 'continuous',
   },
-  openLabel: { fontSize: 14, fontFamily: fonts.semibold },
+  openLabel: { fontSize: 14, ...fonts.semibold },
   canvasContainer: {
     flex: 1,
     overflow: 'hidden',
@@ -283,6 +283,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
-    fontFamily: fonts.medium,
+    ...fonts.medium,
   },
 });

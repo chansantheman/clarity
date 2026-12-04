@@ -66,10 +66,10 @@ export function ChapterTile({ ref, title, words, progress, onPress, width }: Cha
 const styles = StyleSheet.create({
   pressable: { width: '48%' },
   tile: { height: 104, borderRadius: 26, borderCurve: 'continuous', padding: 14, overflow: 'hidden' },
-  title: { fontSize: 17, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  meta: { fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
+  title: { fontSize: 17, ...fonts.semibold, letterSpacing: -0.2 },
+  meta: { fontSize: 12, ...fonts.medium, marginTop: 2 },
   state: { position: 'absolute', top: 12, right: 12 },
   chip: { position: 'absolute', bottom: 12, left: 14, paddingVertical: 2, paddingHorizontal: 7, borderRadius: 6, borderCurve: 'continuous' },
-  chipText: { fontSize: 12, fontFamily: fonts.semibold },
-  lastRead: { position: 'absolute', bottom: 12, right: 14, fontSize: 11, fontFamily: fonts.regular },
+  chipText: { fontSize: 12, ...fonts.semibold },
+  lastRead: { position: 'absolute', bottom: 12, right: 14, fontSize: 11, ...fonts.regular },
 });

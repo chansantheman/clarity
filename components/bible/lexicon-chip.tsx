@@ -83,5 +83,5 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderCurve: 'continuous',
   },
-  word: { fontSize: 13, fontFamily: fonts.semibold },
+  word: { fontSize: 13, ...fonts.semibold },
 });

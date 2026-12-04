@@ -357,7 +357,7 @@ export default function BibleChapterScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  message: { fontSize: 17, fontFamily: fonts.semibold, textAlign: 'center' },
-  loading: { fontSize: 15, fontFamily: fonts.regular, marginTop: 12 },
+  message: { fontSize: 17, ...fonts.semibold, textAlign: 'center' },
+  loading: { fontSize: 15, ...fonts.regular, marginTop: 12 },
 });
 

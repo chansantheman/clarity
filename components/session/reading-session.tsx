@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, useColorScheme, View } from 'react-native';
 
-import { useDuoFold } from '@/hooks/use-duo-fold';
 import { usePaneLayout } from '@/hooks/use-pane-layout';
 import type { ReactNode } from 'react';
 
@@ -75,7 +74,6 @@ export function ReadingSession({
   const colors = sessionColors[scheme];
   const screenPalette = palette[scheme];
   const { insets, windowHeight, isWide, firstPaneWidth } = usePaneLayout();
-  const { isTabletop, division } = useDuoFold();
   const { setResult, retryToken } = useSessionContext();
   const { teleprompterSizeIndex: defaultSizeIndex } = useAppSettings();
 
@@ -256,46 +254,6 @@ export function ReadingSession({
     onErrorDismiss: handleDismiss,
     onContinue: onContinue ?? (() => router.push('/session/results')),
   }), [handlePauseToggle, handleRestart, handleStop, handleDismiss, onContinue]);
-
-  // Tabletop / Lectern pose: horizontal fold in portrait — raised top half
-  // holds the scripture page, flat bottom half holds the touch controls.
-  if (isTabletop && division) {
-    const topHalfHeight = Math.max(200, division.y);
-    const foldGapHeight = Math.max(16, division.height);
-    return (
-      <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>
-        <View style={{ height: topHalfHeight }}>
-          <Teleprompter
-            tokenized={tokenized}
-            currentWordIndex={session.currentWordIndex}
-            wordProgress={session.currentWordFraction}
-            fontSize={fontSize}
-            colors={teleColors}
-            accents={wordAccents}
-            flareIndex={flareIndex}
-            topInset={contentTop}
-            bottomInset={28}
-          />
-          <SessionTopBar onDismiss={handleDismiss} onTextSize={handleTextSize}>
-            {renderTopBarChild(session)}
-          </SessionTopBar>
-        </View>
-
-        <View
-          style={[
-            styles.tabletopControls,
-            {
-              marginTop: foldGapHeight,
-              paddingBottom: insets.bottom + 16,
-              paddingLeft: insets.left + 20,
-              paddingRight: insets.right + 20,
-            },
-          ]}>
-          {renderControls(session, { ...handlers, docked: true })}
-        </View>
-      </View>
-    );
-  }
 
   if (isWide) {
     const wordTotal = tokenized.words.length;

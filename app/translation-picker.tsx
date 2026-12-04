@@ -16,7 +16,7 @@ import {
 import { ClearOfSides } from '@/components/clear-of-sides';
 import { EmptyStateCard } from '@/components/empty-state-card';
 import { PressableScale } from '@/components/pressable-scale';
-import { SectionHeader } from '@/components/practice/section-header';
+import { SectionHeader } from '@/components/ui';
 import { palette } from '@/constants/colors';
 import { fonts } from '@/constants/fonts';
 import { metricColors } from '@/constants/metrics';
@@ -238,8 +238,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipLabel: { fontSize: 14, fontFamily: fonts.semibold },
-  errorText: { fontSize: 13, fontFamily: fonts.regular, marginTop: 12 },
+  chipLabel: { fontSize: 14, ...fonts.semibold },
+  errorText: { fontSize: 13, ...fonts.regular, marginTop: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -248,8 +248,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rowCopy: { flex: 1 },
-  rowTitle: { fontSize: 17, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  rowCaption: { fontSize: 13, fontFamily: fonts.regular, marginTop: 2 },
+  rowTitle: { fontSize: 17, ...fonts.semibold, letterSpacing: -0.2 },
+  rowCaption: { fontSize: 13, ...fonts.regular, marginTop: 2 },
   downloadingState: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  progressText: { fontSize: 13, fontFamily: fonts.regular },
+  progressText: { fontSize: 13, ...fonts.regular },
 });

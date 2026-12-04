@@ -172,9 +172,9 @@ const styles = StyleSheet.create({
   /** DISABLED, not pressed — opacity's one legitimate job. */
   disabled: { opacity: 0.75 },
   smallPill: { height: CIRCLE, paddingHorizontal: 20, borderRadius: CIRCLE / 2, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 17, fontFamily: fonts.semibold },
+  label: { fontSize: 17, ...fonts.semibold },
   autoHairline: { position: 'absolute', left: 20, right: 20, bottom: 0, height: 2 },
   errorWrap: { alignItems: 'center', paddingTop: 6 },
-  errorTitle: { fontSize: 17, fontFamily: fonts.semibold },
-  errorMessage: { fontSize: 14, fontFamily: fonts.medium, textAlign: 'center', marginTop: 4, paddingHorizontal: 8 },
+  errorTitle: { fontSize: 17, ...fonts.semibold },
+  errorMessage: { fontSize: 14, ...fonts.medium, textAlign: 'center', marginTop: 4, paddingHorizontal: 8 },
 });

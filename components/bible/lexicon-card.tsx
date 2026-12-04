@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 10,
   },
-  summary: { fontSize: 15, fontFamily: fonts.semibold },
+  summary: { fontSize: 15, ...fonts.semibold },
   openPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     borderCurve: 'continuous',
   },
-  openLabel: { fontSize: 14, fontFamily: fonts.semibold },
+  openLabel: { fontSize: 14, ...fonts.semibold },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 18 },
   row: {
     flexDirection: 'row',
@@ -173,8 +173,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowCopy: { flex: 1, gap: 2 },
-  suitName: { fontSize: 16, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  suitCount: { fontSize: 13, fontFamily: fonts.regular },
+  suitName: { fontSize: 16, ...fonts.semibold, letterSpacing: -0.2 },
+  suitCount: { fontSize: 13, ...fonts.regular },
   meter: { width: 70 },
   latest: {
     flexDirection: 'row',
