@@ -13,6 +13,7 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AuthBridge } from "@/components/auth-bridge";
@@ -256,7 +257,16 @@ function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
           headerTintColor: colors.foreground,
         } as const);
 
+  // Side safe areas (iPhone Duo's vertical rail, landscape notch) are applied
+  // as native padding here, not read into JS padding by every screen. The
+  // `useSafeAreaInsets` hook reaches JS ~250ms after the window resizes, so
+  // each rotation relaid every box twice; native padding lands in the same
+  // frame as the resize. Screens therefore see `left`/`right` of 0
+  // (hooks/use-screen-insets.ts).
   return (
+    <SafeAreaView
+      edges={["left", "right"]}
+      style={{ flex: 1, backgroundColor: colors.background }}>
     <Stack>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -335,6 +345,7 @@ function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
         <Stack.Screen name="dev-seed" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
+    </SafeAreaView>
   );
 }
 

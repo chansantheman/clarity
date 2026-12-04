@@ -1,10 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  spacing,
-  TAB_BAR_BOTTOM_CLEARANCE,
-  VERTICAL_RAIL_CLEARANCE,
-} from '@/constants/theme';
+import { spacing, TAB_BAR_BOTTOM_CLEARANCE } from '@/constants/theme';
 import { useVerticalBarEdge, type VerticalBarEdge } from '@/hooks/use-vertical-bar';
 
 export type ScreenSafeInsets = {
@@ -33,10 +29,10 @@ export function useScreenInsets(): ScreenSafeInsets {
   const raw = useSafeAreaInsets();
   const railEdge = useVerticalBarEdge();
 
-  const left =
-    railEdge === 'leading' ? Math.max(raw.left, VERTICAL_RAIL_CLEARANCE) : raw.left;
-  const right =
-    railEdge === 'trailing' ? Math.max(raw.right, VERTICAL_RAIL_CLEARANCE) : raw.right;
+  // Side insets are applied natively by the SafeAreaView in app/_layout.tsx, so
+  // screens inside it must not pad for them again. They are 0 here by design;
+  // `raw` still carries the real values for chrome that is positioned against
+  // the window edge (the Duo rail capsule).
   const tabBarBottomInset =
     railEdge === 'none'
       ? Math.max(raw.bottom + TAB_BAR_BOTTOM_CLEARANCE, spacing.xxxxl + spacing.xxxxl)
@@ -45,8 +41,8 @@ export function useScreenInsets(): ScreenSafeInsets {
   return {
     top: raw.top,
     bottom: raw.bottom,
-    left,
-    right,
+    left: 0,
+    right: 0,
     raw,
     railEdge,
     tabBarBottomInset,
