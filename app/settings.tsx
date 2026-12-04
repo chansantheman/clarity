@@ -1,8 +1,6 @@
 import { useClerk, useUser } from '@clerk/expo';
 import { useMutation } from 'convex/react';
-import { CheckmarkCircle02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { AiSparklesIcon, ArrowRight01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { ChevronRight, CircleCheck, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Observe } from 'expo-observe';
 import { router, Stack } from 'expo-router';
@@ -90,7 +88,7 @@ function ChoiceListRow({
         ) : null}
       </View>
       {selected ? (
-        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={CHECK_SIZE} color={colors.accent} />
+        <CircleCheck size={CHECK_SIZE} color={colors.accent} fill={colors.accent} />
       ) : null}
     </Pressable>
   );
@@ -330,8 +328,7 @@ function SettingsContent() {
             }}
             style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
             <View style={[styles.planIconTile, { backgroundColor: colors.fill }]}>
-              <HugeiconsIcon
-                icon={AiSparklesIcon}
+              <Sparkles
                 size={18}
                 color={colors.foreground}
                 strokeWidth={1.8}
@@ -351,8 +348,7 @@ function SettingsContent() {
                       : 'Unlimited coaching, sound scores, and trends'}
               </ThemedText>
             </View>
-            <HugeiconsIcon
-              icon={ArrowRight01Icon}
+            <ChevronRight
               size={18}
               color={colors.tertiary}
               strokeWidth={1.8}

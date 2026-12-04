@@ -1,5 +1,4 @@
-import { PauseIcon, PlayIcon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Pause, Play } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -39,6 +38,7 @@ export function PlaybackPill({ result }: PlaybackPillProps) {
     playback.toggle();
   };
 
+  const PlayPauseIcon = playback.isPlaying ? Pause : Play;
   const body = (
     <>
       <Pressable
@@ -51,10 +51,10 @@ export function PlaybackPill({ result }: PlaybackPillProps) {
           { backgroundColor: colors.inverseSurface },
           pressed && styles.pressed,
         ]}>
-        <HugeiconsIcon
-          icon={playback.isPlaying ? PauseIcon : PlayIcon}
+        <PlayPauseIcon
           size={18}
           color={colors.inverseLabel}
+          fill={colors.inverseLabel}
           // Optical centering: the triangle reads left-heavy in a circle.
           style={playback.isPlaying ? undefined : { marginLeft: 2 }}
         />

@@ -10,7 +10,9 @@ export type PassageCategory =
   | 'poetry'
   | 'twisters'
   | 'drill'
-  | 'custom';
+  | 'bible'
+  | 'custom'
+  | 'bible';
 
 /** A practice passage: home-card metadata plus the reading content. */
 export type Passage = {

@@ -1,6 +1,4 @@
-import { Tick02Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { CheckmarkCircle02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Check, CircleCheck } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -166,10 +164,9 @@ function PlanCard({
           )}
           <View style={styles.planIndicator}>
             {selected ? (
-              <HugeiconsIcon
-                icon={CheckmarkCircle02Icon}
+              <CircleCheck
                 size={INDICATOR_SIZE}
-                color={colors.foreground}
+                color={colors.foreground} fill={colors.foreground}
               />
             ) : (
               <View style={[styles.radio, { borderColor: colors.track }]} />
@@ -485,8 +482,7 @@ function PaywallContent() {
         <View style={styles.features}>
           {FEATURES.map((feature) => (
             <View key={feature} style={styles.featureRow}>
-              <HugeiconsIcon
-                icon={Tick02Icon}
+              <Check
                 size={20}
                 color={colors.foreground}
                 strokeWidth={2}

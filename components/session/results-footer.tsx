@@ -1,5 +1,4 @@
-import { Rotate01Icon, Tick02Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Check, RotateCw } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -28,14 +27,14 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
 
   const retryContent = (
     <>
-      <HugeiconsIcon icon={Rotate01Icon} size={20} color={colors.foreground} strokeWidth={1.8} />
+      <RotateCw size={20} color={colors.foreground} strokeWidth={1.8} />
       <ThemedText variant="headline">Retry</ThemedText>
     </>
   );
 
   const doneContent = (
     <>
-      <HugeiconsIcon icon={Tick02Icon} size={20} color={colors.inverseLabel} strokeWidth={2} />
+      <Check size={20} color={colors.inverseLabel} strokeWidth={2} />
       <ThemedText variant="headline" tone="inverse">
         Done
       </ThemedText>

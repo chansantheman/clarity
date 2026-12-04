@@ -31,6 +31,13 @@ export const KEY = {
   meta: 'meta/',
   /** Per-record word verdicts awaiting upload; see `deltaKey`. */
   delta: 'd/',
+  /** Per-chapter verse coverage: bc/<CODE>/<bbb>/<ccc>. */
+  bibleChapter: 'bc/',
+  /** One lexicon discovery per key: lx/<normalized word>. */
+  lexicon: 'lx/',
+  /** One acknowledged badge per key: bg/<family>:<suffix>. The flag means "the
+   * ceremony has played", never "earned" — earned-ness is derived. */
+  badge: 'bg/',
 } as const;
 
 export const META_KEY = {
@@ -38,6 +45,32 @@ export const META_KEY = {
   seq: 'meta/seq',
   migratedJsonV1: 'meta/migratedJsonV1',
   migratedPassagesV1: 'meta/migratedPassagesV1',
+  dailyGoalMinutes: 'meta/dailyGoalMinutes',
+  weeklyGoalMinutes: 'meta/weeklyGoalMinutes',
+  /** 'minutes' | 'chapters' — which unit the daily goal is counted in. */
+  goalUnit: 'meta/goalUnit',
+  dailyGoalChapters: 'meta/dailyGoalChapters',
+  /** Index into TELEPROMPTER_TEXT_SIZES a reading session opens at. */
+  teleprompterSize: 'meta/teleprompterSize',
+  /** Whether a finished chapter auto-advances to the next one. */
+  autoContinue: 'meta/autoContinue',
+  /** Whether lexicon finds are marked in the scripture text itself. */
+  markLexiconWords: 'meta/markLexiconWords',
+  /** Preview switch: shows every badge as earned in the grid without touching
+   * the award store, so art can be reviewed without reading the whole Bible. */
+  previewAllBadges: 'meta/previewAllBadges',
+  /** Set once the badges already earned before this feature existed have been
+   * acknowledged silently. Its absence is what distinguishes "you just earned
+   * this" from "you earned this months ago and the app is only now able to say
+   * so" — see `services/badges.ts`. */
+  badgesBackfilled: 'meta/badgesBackfilled',
+  wordQuarantineCursor: 'meta/wordQuarantineCursor',
+  passageQuarantineCursor: 'meta/passageQuarantineCursor',
+  /** Active TranslationCode; absent means the bundled default. */
+  bibleTranslation: 'meta/bibleTranslation',
+  /** JSON array of InstalledTranslationMeta — translations downloaded from the
+   * PrayerPulse catalog. Absent or empty means only the bundled KJV/BSB exist. */
+  installedTranslations: 'meta/installedTranslations',
   inflight: 'meta/inflight',
 } as const;
 
@@ -59,11 +92,11 @@ export function makeRecordKey(completedAt: number, seq: number): string {
 }
 
 export function parseRecordKey(key: string): { completedAt: number; seq: number } | null {
-  if (!key.startsWith(KEY.record)) return null;
-  const [t, s] = key.slice(KEY.record.length).split('/');
-  const completedAt = Number(t);
-  const seq = Number(s);
-  if (!Number.isFinite(completedAt) || !Number.isFinite(seq)) return null;
+  const match = /^s\/(\d{16})\/(\d{8})$/.exec(key);
+  if (!match) return null;
+  const completedAt = Number(match[1]);
+  const seq = Number(match[2]);
+  if (!Number.isSafeInteger(completedAt) || !Number.isSafeInteger(seq)) return null;
   return { completedAt, seq };
 }
 
@@ -94,7 +127,7 @@ export function normalizeWord(word: string): string {
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isString = (v: unknown): v is string => typeof v === 'string';
 
-const MODES: readonly SessionMode[] = ['passage', 'drill', 'freestyle'];
+const MODES: readonly SessionMode[] = ['passage', 'drill', 'freestyle', 'scripture'];
 const REASONS: readonly SessionEndedReason[] = [
   'completed',
   'stopped',
@@ -163,8 +196,14 @@ export function parseRecord(raw: unknown, options: ParseOptions = {}): ParseResu
     return { ok: false, reason: 'bad-completedAt' };
   }
 
+  // Check the version before enum fields. A newer build may add a mode this
+  // build does not know; it must remain usable in memory and read-only on disk,
+  // never be quarantined as bad history during an OTA rollback.
+  const version = isFiniteNumber(r.v) ? r.v : 1;
+  const readOnly = version > RECORD_SCHEMA_VERSION;
   const mode = r.mode;
-  if (!isString(mode) || !MODES.includes(mode as SessionMode)) {
+  const knownMode = isString(mode) && MODES.includes(mode as SessionMode);
+  if (!knownMode && !readOnly) {
     return { ok: false, reason: 'bad-mode' };
   }
 
@@ -175,10 +214,6 @@ export function parseRecord(raw: unknown, options: ParseOptions = {}): ParseResu
 
   const wordCounts = parseWordCounts(r.wordCounts);
   if (!wordCounts) return { ok: false, reason: 'bad-wordCounts' };
-
-  // A newer schema is kept rather than rejected; see `ParseResult.readOnly`.
-  const version = isFiniteNumber(r.v) ? r.v : 1;
-  const readOnly = version > RECORD_SCHEMA_VERSION;
 
   const seq = isFiniteNumber(r.seq) ? Math.floor(r.seq) : (options.fallbackSeq ?? 0);
 
@@ -204,7 +239,9 @@ export function parseRecord(raw: unknown, options: ParseOptions = {}): ParseResu
     seq,
     completedAt,
     tzOffsetMinutes,
-    mode: mode as SessionMode,
+    // Unknown modes from newer schemas are represented in memory as passage;
+    // readOnly ensures this normalized view is never written back over them.
+    mode: (knownMode ? mode : 'passage') as SessionMode,
     endedReason,
     durationMs,
     accuracy: measure(r.accuracy, 0) ?? 0,

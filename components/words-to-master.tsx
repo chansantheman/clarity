@@ -1,5 +1,4 @@
-import { PlayIcon, VolumeHighIcon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Play, Volume2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Fragment } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -75,7 +74,7 @@ export function WordsToMaster({
               <ActivityIndicator size="small" color={colors.inverseLabel} style={styles.pillSpinnerScale} />
             </View>
           ) : (
-            <HugeiconsIcon icon={PlayIcon} size={PILL_ICON_SIZE} color={colors.inverseLabel} />
+            <Play size={PILL_ICON_SIZE} color={colors.inverseLabel} fill={colors.inverseLabel} />
           )}
           <ThemedText variant="subhead" tone="inverse">
             {generating ? 'Creating passage' : 'Practice all'}
@@ -112,7 +111,7 @@ export function WordsToMaster({
               {speakingWord === item.word ? (
                 <ActivityIndicator size="small" color={colors.foreground} />
               ) : (
-                <HugeiconsIcon icon={VolumeHighIcon} size={19} color={colors.foreground} />
+                <Volume2 size={19} color={colors.foreground} fill={colors.foreground} />
               )}
             </Pressable>
           </View>

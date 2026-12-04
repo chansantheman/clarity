@@ -1,5 +1,4 @@
-import { Book02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Book } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -162,7 +161,7 @@ function PassageEditorContent() {
 
         <PrimaryButton
           title="Save to Library"
-          icon={Book02Icon}
+          icon={Book}
           onPress={handleSave}
           disabled={!canSave}
           style={styles.save}

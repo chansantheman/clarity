@@ -1,4 +1,4 @@
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -15,7 +15,7 @@ const ICON_TILE_SIZE = 40;
  * using different names or units for the same thing.
  */
 export type RecordRow = {
-  icon: IconSvgElement;
+  icon: LucideIcon;
   title: string;
   caption: string;
   /** Rendered as `NN /100` when true, otherwise as the raw value plus `unit`. */
@@ -34,7 +34,7 @@ export function RecordsCard({ rows }: { rows: readonly RecordRow[] }) {
           {i > 0 && <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
           <View style={styles.row}>
             <View style={[styles.iconTile, { backgroundColor: colors.fill }]}>
-              <HugeiconsIcon icon={row.icon} size={20} color={colors.foreground} strokeWidth={1.7} />
+              <row.icon size={20} color={colors.foreground} strokeWidth={1.7} />
             </View>
             <View style={styles.text}>
               <ThemedText variant="callout" weight="semibold" numberOfLines={1}>

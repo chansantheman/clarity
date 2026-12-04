@@ -1,13 +1,12 @@
 import { ConfigContext, ExpoConfig } from 'expo/config';
 import { assertProductionEnvironment } from './lib/release-config';
+import withSceneDelegate from './plugins/with-scene-delegate';
 
 // app.json stays the base layer. This file overrides only what varies per app
 // variant, so `development`, `preview`, and `production` builds install side by
 // side. The variant comes from APP_VARIANT, stored in the EAS environments and
 // pulled locally into .env.local by `eas env:pull`.
-// `com.schroedernathan.clarity` is permanently unregistrable on this Apple team
-// (reserved by a deleted ASC record / foreign team) — hence the `app` suffix.
-const BUNDLE_ID = 'com.schroedernathan.clarityapp';
+const BUNDLE_ID = 'com.DiscipleshipTech.SpeakTheBible';
 
 function getBundleId() {
   switch (process.env.APP_VARIANT) {
@@ -112,6 +111,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.ios,
       bundleIdentifier: getBundleId(),
       icon: iosIcon ?? config.ios?.icon,
+      // Discipleship Tech, Inc. Without this every `expo prebuild` regenerates
+      // ios/*.pbxproj with no team and Xcode refuses to build.
+      appleTeamId: 'R23HRQJN98',
     },
     android: {
       ...config.android,
@@ -121,6 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...plugins,
       './plugins/with-iphone-duo',
       ['expo-dev-client', { addGeneratedScheme: process.env.APP_VARIANT === 'development' }],
-    ],
+      withSceneDelegate,
+    ] as ExpoConfig['plugins'],
   };
 };

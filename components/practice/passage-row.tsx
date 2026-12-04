@@ -1,5 +1,4 @@
-import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -97,8 +96,7 @@ export function AddPassageRow({ onPress }: { onPress: () => void }) {
         gapLength={5}>
         <View style={styles.addRow}>
           <View style={[styles.thumb, styles.addThumb, { borderColor: colors.outline }]}>
-            <HugeiconsIcon
-              icon={PlusSignIcon}
+            <Plus
               size={22}
               color={colors.secondary}
               strokeWidth={1.5}

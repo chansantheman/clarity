@@ -120,31 +120,73 @@ export function msUntilNextLocalMidnight(ms: number): number {
   return Math.min(Math.max(next - ms, 1_000), 25 * 60 * 60 * 1_000);
 }
 
-function minutesByDay(records: readonly SessionRecord[]): Map<string, number> {
+/**
+ * The daily goal, in whichever unit the user picked.
+ *
+ * A goal is an INPUT, never a persisted score — it is stored verbatim in the
+ * `meta/` namespace by `lib/settings.ts` and every consumer recomputes progress
+ * from it, so changing a goal rewrites no history and needs no migration.
+ */
+export type DailyGoal =
+  | { readonly unit: 'minutes'; readonly amount: number }
+  | { readonly unit: 'chapters'; readonly amount: number };
+
+export const DEFAULT_DAILY_GOAL: DailyGoal = { unit: 'minutes', amount: DAILY_GOAL_MINUTES };
+
+/**
+ * What one record contributes toward a goal in the given unit.
+ *
+ * A chapter counts once per straight-through reading, so re-reading Genesis 1
+ * twice in a day counts twice. That is the honest reading of "chapters spoken
+ * today", and it cannot be farmed without actually speaking the chapter — the
+ * completion is detected by the recognizer reaching the last verse.
+ */
+function contribution(record: SessionRecord, unit: DailyGoal['unit']): number {
+  if (unit === 'minutes') return record.durationMs / 60_000;
+  return record.mode === 'scripture' && record.endedReason === 'completed' ? 1 : 0;
+}
+
+function amountByDay(
+  records: readonly SessionRecord[],
+  unit: DailyGoal['unit'],
+): Map<string, number> {
   const map = new Map<string, number>();
   for (const r of records) {
+    const value = contribution(r, unit);
+    if (value === 0) continue;
     const key = recordDayKey(r);
-    map.set(key, (map.get(key) ?? 0) + r.durationMs / 60_000);
+    map.set(key, (map.get(key) ?? 0) + value);
   }
   return map;
 }
 
 export function minutesOnDay(records: readonly SessionRecord[], dayMs: number): number {
+  return goalUnitsOnDay(records, dayMs, 'minutes');
+}
+
+/** How much of the goal's unit was earned on the calendar day containing
+ * `dayMs` — minutes spoken, or chapters read straight through. */
+export function goalUnitsOnDay(
+  records: readonly SessionRecord[],
+  dayMs: number,
+  unit: DailyGoal['unit'],
+): number {
   const key = dayKey(dayMs);
   let total = 0;
   for (const r of records) {
-    if (recordDayKey(r) === key) total += r.durationMs / 60_000;
+    if (recordDayKey(r) === key) total += contribution(r, unit);
   }
   return total;
 }
 
-/** Today's goal completion, 0–1, against `goalMinutes`. */
+/** Today's goal completion, 0–1. `goal.amount` is floored at 1 so a corrupt
+ * stored 0 can't divide the ring by zero. */
 export function todayProgress(
   records: readonly SessionRecord[],
   now: number,
-  goalMinutes: number = DAILY_GOAL_MINUTES,
+  goal: DailyGoal = DEFAULT_DAILY_GOAL,
 ): number {
-  return Math.min(minutesOnDay(records, now) / goalMinutes, 1);
+  return Math.min(goalUnitsOnDay(records, now, goal.unit) / Math.max(1, goal.amount), 1);
 }
 
 /** Goal-met flags for the 5 days before today, oldest first — exactly the
@@ -152,12 +194,13 @@ export function todayProgress(
 export function weeklyHistory(
   records: readonly SessionRecord[],
   now: number,
-  goalMinutes: number = DAILY_GOAL_MINUTES,
+  goal: DailyGoal = DEFAULT_DAILY_GOAL,
 ): boolean[] {
-  const byDay = minutesByDay(records);
+  const byDay = amountByDay(records, goal.unit);
+  const target = Math.max(1, goal.amount);
   const out: boolean[] = [];
   for (let i = 5; i >= 1; i--) {
-    out.push((byDay.get(dayKeyOffset(now, -i)) ?? 0) >= goalMinutes);
+    out.push((byDay.get(dayKeyOffset(now, -i)) ?? 0) >= target);
   }
   return out;
 }

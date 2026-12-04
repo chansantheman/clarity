@@ -1,4 +1,4 @@
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { GlassSurface, ThemedText } from '@/components/ui';
@@ -10,20 +10,20 @@ import { useTheme } from '@/hooks/use-theme';
 const SUBTITLE_MAX_WIDTH = 260;
 
 export type EmptyStateCardProps = {
-  icon: IconSvgElement;
+  icon: LucideIcon;
   title: string;
   subtitle: string;
 };
 
 /** Frosted placeholder shown where a data section has nothing to display yet —
  * states plainly that there's no data rather than faking any. */
-export function EmptyStateCard({ icon, title, subtitle }: EmptyStateCardProps) {
+export function EmptyStateCard({ icon: Icon, title, subtitle }: EmptyStateCardProps) {
   const { colors } = useTheme();
 
   return (
     <GlassSurface radius="lg" style={styles.card}>
       <View style={[styles.iconWrap, { backgroundColor: colors.fill }]}>
-        <HugeiconsIcon icon={icon} size={24} color={colors.secondary} strokeWidth={1.5} />
+        <Icon size={24} color={colors.secondary} strokeWidth={1.5} />
       </View>
       <ThemedText variant="headline" style={styles.centered}>
         {title}

@@ -1,5 +1,4 @@
-import { ArrowLeft01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -112,7 +111,7 @@ export default function OnboardingFlow() {
           {index > 0 ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back}>
               <GlassSurface radius="full" interactive style={styles.backCircle}>
-                <HugeiconsIcon icon={ArrowLeft01Icon} size={onboarding.iconSize} color={colors.foreground} strokeWidth={onboarding.iconStroke} />
+                <ChevronLeft size={onboarding.iconSize} color={colors.foreground} strokeWidth={onboarding.iconStroke} />
               </GlassSurface>
             </Pressable>
           ) : <View style={styles.spacer} />}

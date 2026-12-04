@@ -1,12 +1,4 @@
-import {
-  AiSparklesIcon,
-  AnalyticsUpIcon,
-  ArrowDown01Icon,
-  ArrowUp01Icon,
-  AudioWave01Icon,
-  BookBookmark02Icon,
-} from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { AudioWaveform, BookMarked, ChevronDown, ChevronUp, Sparkles, TrendingUp } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -97,6 +89,7 @@ function formatDurationCompact(durationMs: number): string {
 function CoachingReportCard({ item, now }: { item: Extract<ParsedFeedback, { kind: 'coaching' }>; now: number }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const ChevronIcon = expanded ? ChevronUp : ChevronDown;
 
   const toggle = () => {
     Haptics.selectionAsync();
@@ -117,7 +110,7 @@ function CoachingReportCard({ item, now }: { item: Extract<ParsedFeedback, { kin
         style={({ pressed }) => [styles.cardHeader, pressed && styles.pressed]}>
         <View style={styles.topRow}>
           <View style={[styles.iconTile, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon icon={AiSparklesIcon} size={20} color={colors.foreground} strokeWidth={1.7} />
+            <Sparkles size={20} color={colors.foreground} strokeWidth={1.7} />
           </View>
           <View style={styles.headerCopy}>
             <View style={styles.tagRow}>
@@ -135,12 +128,7 @@ function CoachingReportCard({ item, now }: { item: Extract<ParsedFeedback, { kin
             </ThemedText>
           </View>
           <View style={[styles.chevronCircle, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon
-              icon={expanded ? ArrowUp01Icon : ArrowDown01Icon}
-              size={18}
-              color={colors.secondary}
-              strokeWidth={1.8}
-            />
+            <ChevronIcon size={18} color={colors.secondary} strokeWidth={1.8} />
           </View>
         </View>
 
@@ -194,8 +182,7 @@ function CoachingReportCard({ item, now }: { item: Extract<ParsedFeedback, { kin
                   {tip.guidance}
                 </ThemedText>
                 <View style={[styles.evidenceBar, { backgroundColor: colors.fill }]}>
-                  <HugeiconsIcon
-                    icon={AnalyticsUpIcon}
+                  <TrendingUp
                     size={14}
                     color={colors.tertiary}
                     strokeWidth={1.8}
@@ -242,6 +229,7 @@ function AssessmentReportCard({
 }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const ChevronIcon = expanded ? ChevronUp : ChevronDown;
 
   const troubleWords = useMemo(
     () =>
@@ -282,7 +270,7 @@ function AssessmentReportCard({
         style={({ pressed }) => [styles.cardHeader, pressed && styles.pressed]}>
         <View style={styles.topRow}>
           <View style={[styles.iconTile, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon icon={AudioWave01Icon} size={20} color={colors.foreground} strokeWidth={1.7} />
+            <AudioWaveform size={20} color={colors.foreground} strokeWidth={1.7} />
           </View>
           <View style={styles.headerCopy}>
             <View style={styles.tagRow}>
@@ -305,12 +293,7 @@ function AssessmentReportCard({
           <View style={styles.scoreTrailing}>
             <ScoreValue value={item.score} size={24} maxSize={12} />
             <View style={[styles.chevronCircle, { backgroundColor: colors.fill }]}>
-              <HugeiconsIcon
-                icon={expanded ? ArrowUp01Icon : ArrowDown01Icon}
-                size={18}
-                color={colors.secondary}
-                strokeWidth={1.8}
-              />
+              <ChevronIcon size={18} color={colors.secondary} strokeWidth={1.8} />
             </View>
           </View>
         </View>
@@ -574,8 +557,7 @@ export default function SavedFeedbackScreen() {
       <GlassSurface radius="lg" style={styles.archiveStrip}>
         <View style={styles.archiveTop}>
           <View style={[styles.iconTile, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon
-              icon={BookBookmark02Icon}
+            <BookMarked
               size={20}
               color={colors.foreground}
               strokeWidth={1.7}
@@ -624,7 +606,7 @@ export default function SavedFeedbackScreen() {
   const empty = (
     <View style={styles.emptyBlock}>
       <EmptyStateCard
-        icon={BookBookmark02Icon}
+        icon={BookMarked}
         title="No saved feedback yet"
         subtitle="Finish a session with personal feedback and your AI coaching and sound breakdowns will stay saved here."
       />

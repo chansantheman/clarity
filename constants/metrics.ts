@@ -9,16 +9,8 @@
  *   3. Effort counters (practice time, sessions, streak).
  *
  * PURE module — no React, no imports from `services/`. Safe under bun.
+ * Skill icons live in `constants/skill-icons.tsx` (Lucide components would break bun).
  */
-
-import type { IconSvgElement } from '@hugeicons/react-native';
-import {
-  AudioWave01Icon,
-  Chatting01Icon,
-  DashboardSpeed01Icon,
-  MaskTheater01Icon,
-  Target01Icon,
-} from '@hugeicons-pro/core-stroke-rounded';
 
 import type { SkillKey } from '@/types/history';
 
@@ -51,14 +43,6 @@ export const SKILL_GOALS: Record<SkillKey, string> = {
   pace: 'Hold a steady speed.',
   fillers: 'Cut the um and the uh.',
   intonation: 'Add melody and emphasis.',
-};
-
-export const SKILL_ICONS: Record<SkillKey, IconSvgElement> = {
-  accuracy: Target01Icon,
-  fluency: AudioWave01Icon,
-  pace: DashboardSpeed01Icon,
-  fillers: Chatting01Icon,
-  intonation: MaskTheater01Icon,
 };
 
 /**

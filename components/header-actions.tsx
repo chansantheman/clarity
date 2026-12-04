@@ -1,5 +1,4 @@
-import { Crown02Icon, FireIcon, Settings01Icon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Crown, Flame, Settings } from 'lucide-react-native';
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -62,19 +61,17 @@ export function HeaderActions({ streak }: { streak: number }) {
     router.push('/settings');
   };
 
+  const StreakIcon = access.isPro ? Crown : Flame;
+  const streakColor = access.isPro ? PRO_GOLD : STREAK_FLAME;
   const streakContent = (
     <>
-      <HugeiconsIcon
-        icon={access.isPro ? Crown02Icon : FireIcon}
-        size={24}
-        color={access.isPro ? PRO_GOLD : STREAK_FLAME}
-      />
+      <StreakIcon size={24} color={streakColor} fill={streakColor} />
       <ThemedText variant="callout" weight="medium">
         {streak}
       </ThemedText>
     </>
   );
-  const cogContent = <HugeiconsIcon icon={Settings01Icon} size={24} color={colors.tertiary} />;
+  const cogContent = <Settings size={24} color={colors.tertiary} fill={colors.tertiary} />;
 
   return (
     <GlassContainer spacing={spacing.sm} style={styles.row}>

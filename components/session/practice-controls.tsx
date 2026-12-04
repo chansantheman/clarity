@@ -1,6 +1,4 @@
-import { PauseIcon, PlayIcon, StopIcon } from '@hugeicons-pro/core-solid-rounded';
-import { Rotate01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Pause, Play, RotateCw, Square } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
@@ -56,6 +54,7 @@ export function PracticeControls({
   const processing = status === 'processing';
   const paused = status === 'paused';
 
+  const PauseResumeIcon = paused ? Play : Pause;
   const pillContent = processing ? (
     <>
       <ActivityIndicator size="small" color={colors.inverseLabel} />
@@ -65,11 +64,7 @@ export function PracticeControls({
     </>
   ) : (
     <>
-      <HugeiconsIcon
-        icon={paused ? PlayIcon : PauseIcon}
-        size={20}
-        color={colors.inverseLabel}
-      />
+      <PauseResumeIcon size={20} color={colors.inverseLabel} fill={colors.inverseLabel} />
       <ThemedText variant="headline" tone="inverse">
         {paused ? 'Resume' : 'Pause'}
       </ThemedText>
@@ -166,7 +161,7 @@ export function PracticeControls({
                   { backgroundColor: colors.fillStrong },
                   (pressed || processing) && styles.pressed,
                 ]}>
-                <HugeiconsIcon icon={Rotate01Icon} size={24} color={colors.foreground} strokeWidth={1.8} />
+                <RotateCw size={24} color={colors.foreground} strokeWidth={1.8} />
               </Pressable>
 
               <Pressable
@@ -192,7 +187,7 @@ export function PracticeControls({
                   { backgroundColor: colors.fillStrong },
                   (pressed || processing) && styles.pressed,
                 ]}>
-                <HugeiconsIcon icon={StopIcon} size={22} color={colors.foreground} />
+                <Square size={22} color={colors.foreground} fill={colors.foreground} />
               </Pressable>
             </View>
           </>

@@ -1,5 +1,5 @@
-import { CheckmarkCircle02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { CircleCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/ui';
@@ -11,24 +11,24 @@ export type ChoiceRowProps = {
   caption?: string;
   selected: boolean;
   /** Optional leading glyph in a circular bed, for the skill picker. */
-  icon?: IconSvgElement;
+  icon?: LucideIcon;
 };
 
 /**
  * The content of one onboarding choice, rendered inside an `OptionCard`. The
  * selection mark sits on the right, where the Settings rows already put it.
  */
-export function ChoiceRow({ title, caption, selected, icon }: ChoiceRowProps) {
+export function ChoiceRow({ title, caption, selected, icon: Icon }: ChoiceRowProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.row}>
-      {icon ? (
+      {Icon ? (
         <View
           style={[
             styles.iconBed,
             { backgroundColor: selected ? colors.accentBg : colors.fill },
           ]}>
-          <HugeiconsIcon icon={icon} size={onboarding.iconSize} color={selected ? colors.accent : colors.secondary} />
+          <Icon size={onboarding.iconSize} color={selected ? colors.accent : colors.secondary} />
         </View>
       ) : null}
       <View style={styles.text}>
@@ -42,7 +42,7 @@ export function ChoiceRow({ title, caption, selected, icon }: ChoiceRowProps) {
         ) : null}
       </View>
       {selected ? (
-        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={onboarding.checkSize} color={colors.accent} />
+        <CircleCheck size={onboarding.checkSize} color={colors.accent} fill={colors.accent} />
       ) : (
         <View style={[styles.radio, { borderColor: colors.track }]} />
       )}

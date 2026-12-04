@@ -1,5 +1,4 @@
-import { SquareLock02Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Lock } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -78,8 +77,7 @@ export function SegmentedControl({
             style={styles.segment}>
             <View style={styles.segmentContent}>
               {locked && (
-                <HugeiconsIcon
-                  icon={SquareLock02Icon}
+                <Lock
                   size={LOCK_ICON_SIZE}
                   color={selected ? colors.inverseLabel : colors.tertiary}
                   strokeWidth={2}

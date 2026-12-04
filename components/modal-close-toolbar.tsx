@@ -1,5 +1,4 @@
-import { Cancel01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { X } from 'lucide-react-native';
 import { Stack } from 'expo-router';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 
@@ -16,7 +15,7 @@ const BUTTON_SIZE = 40;
  * iOS gets the stack toolbar's own `xmark` button, which iOS 26 renders as a
  * glass circle. `Stack.Toolbar.Button` accepts only an image source on
  * Android, so there the same slot holds a plain pressable circle with the
- * Hugeicons glyph instead of rendering nothing.
+ * Lucide glyph instead of rendering nothing.
  */
 export function ModalCloseToolbar({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
@@ -41,7 +40,7 @@ export function ModalCloseToolbar({ onPress }: { onPress: () => void }) {
             styles.button,
             { backgroundColor: colors.fillStrong, opacity: pressed ? 0.7 : 1 },
           ]}>
-          <HugeiconsIcon icon={Cancel01Icon} size={20} color={colors.foreground} strokeWidth={2} />
+          <X size={20} color={colors.foreground} strokeWidth={2} />
         </Pressable>
       </Stack.Toolbar.View>
     </Stack.Toolbar>

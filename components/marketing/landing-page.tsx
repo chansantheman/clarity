@@ -1,12 +1,5 @@
-import Analytics01Icon from '@hugeicons-pro/core-stroke-rounded/Analytics01Icon';
-import AnalyticsUpIcon from '@hugeicons-pro/core-stroke-rounded/AnalyticsUpIcon';
-import ArrowRight01Icon from '@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon';
-import ArrowUpRight01Icon from '@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon';
-import MenuTwoLineIcon from '@hugeicons-pro/core-stroke-rounded/MenuTwoLineIcon';
-import Mic01Icon from '@hugeicons-pro/core-stroke-rounded/Mic01Icon';
-import PlayIcon from '@hugeicons-pro/core-stroke-rounded/PlayIcon';
-import Target01Icon from '@hugeicons-pro/core-stroke-rounded/Target01Icon';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { ArrowUpRight, ChartNoAxesColumn, ChevronRight, Menu, Mic, Play, Target, TrendingUp } from 'lucide-react-native';
 import { Asset, useAssets } from 'expo-asset';
 import { Link } from 'expo-router';
 import Head from 'expo-router/head';
@@ -115,22 +108,22 @@ function MarketingReveal({ order, style, children, ...rest }: MarketingRevealPro
 
 const FEATURES = [
   {
-    icon: Mic01Icon,
+    icon: Mic,
     title: 'Practice your way',
     body: 'Read a passage, speak freely, or add your own text. Start with the kind of speaking you want to improve.',
   },
   {
-    icon: Analytics01Icon,
+    icon: ChartNoAxesColumn,
     title: 'See the full picture',
     body: 'Get one speaking score plus Articulation, Flow, Pacing, Fillers, and Expression after every session.',
   },
   {
-    icon: AnalyticsUpIcon,
+    icon: TrendingUp,
     title: 'Know what changed',
     body: 'Compare each session with your last one. The movement in every skill is specific and easy to spot.',
   },
   {
-    icon: Target01Icon,
+    icon: Target,
     title: 'Leave with a next step',
     body: 'Finish with one focused coaching note. Use it in your next session while the lesson is still fresh.',
   },
@@ -197,8 +190,7 @@ function Navigation({ desktop, pageWidth }: { desktop: boolean; pageWidth: numbe
                 <ThemedText variant="marketingNavStrong" tone="marketingPrimary">
                   Get early access
                 </ThemedText>
-                <HugeiconsIcon
-                  icon={ArrowUpRight01Icon}
+                <ArrowUpRight
                   size={marketing.size.metaIcon}
                   color={colors.marketingInk}
                   strokeWidth={marketing.iconStrokeWidth}
@@ -229,8 +221,7 @@ function Navigation({ desktop, pageWidth }: { desktop: boolean; pageWidth: numbe
           { borderColor: colors.marketingLine },
           pressed && styles.pressed,
         ]}>
-        <HugeiconsIcon
-          icon={MenuTwoLineIcon}
+        <Menu
           size={marketing.size.actionIconMobile}
           color={colors.marketingInk}
           strokeWidth={marketing.iconStrokeWidth}
@@ -280,7 +271,7 @@ function AppIcon({ mobile }: { mobile: boolean }) {
 }
 
 function HeroAction({
-  icon,
+  icon: Icon,
   iconStyle,
   label,
   mobile,
@@ -288,7 +279,7 @@ function HeroAction({
   disabled = false,
   onPress,
 }: {
-  icon: IconSvgElement;
+  icon: LucideIcon;
   iconStyle?: ViewStyle;
   label: string;
   mobile: boolean;
@@ -317,8 +308,7 @@ function HeroAction({
         tone={primary ? 'marketingInverse' : 'marketingPrimary'}>
         {label}
       </ThemedText>
-      <HugeiconsIcon
-        icon={icon}
+      <Icon
         style={iconStyle}
         size={mobile ? marketing.size.actionIconMobile : marketing.size.actionIcon}
         color={primary ? colors.marketingOnInverse : colors.marketingInk}
@@ -464,7 +454,7 @@ function Hero({
       <MarketingReveal order={1} style={[styles.heroActions, !desktop && styles.heroActionsMobile]}>
         <View style={[styles.comingSoonAction, !desktop && styles.comingSoonActionMobile]}>
           <HeroAction
-            icon={ArrowRight01Icon}
+            icon={ChevronRight}
             // The chevron's path sits just below the SF Rounded label's optical center.
             iconStyle={{ transform: [{ translateY: -0.5 }] }}
             label="Get Clarity"
@@ -479,7 +469,7 @@ function Hero({
           </ThemedText>
         </View>
         <HeroAction
-          icon={PlayIcon}
+          icon={Play}
           label="See how it works"
           mobile={!desktop}
           onPress={() => scrollTo('features')}
@@ -496,13 +486,13 @@ function Hero({
 function Feature({
   body,
   desktop,
-  icon,
+  icon: Icon,
   title,
   width,
 }: {
   body: string;
   desktop: boolean;
-  icon: IconSvgElement;
+  icon: LucideIcon;
   title: string;
   width: number;
 }) {
@@ -514,8 +504,7 @@ function Feature({
         { width },
         desktop ? styles.featureDesktop : styles.featureMobile,
       ]}>
-      <HugeiconsIcon
-        icon={icon}
+      <Icon
         size={marketing.size.featureIcon}
         color={colors.marketingAccent}
         strokeWidth={marketing.iconStrokeWidth}

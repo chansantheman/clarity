@@ -1,6 +1,4 @@
-import { Mic02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { ShuffleIcon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Mic, Shuffle } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -32,7 +30,7 @@ export function FreestyleCard({ topic, onShuffle, onStart }: FreestyleCardProps)
   };
 
   const shuffleContent = (
-    <HugeiconsIcon icon={ShuffleIcon} size={18} color={colors.foreground} strokeWidth={1.5} />
+    <Shuffle size={18} color={colors.foreground} strokeWidth={1.5} />
   );
 
   return (
@@ -71,7 +69,7 @@ export function FreestyleCard({ topic, onShuffle, onStart }: FreestyleCardProps)
 
       <PrimaryButton
         title="Start Speaking"
-        icon={Mic02Icon}
+        icon={Mic}
         size="md"
         onPress={() => onStart(topic)}
         style={styles.button}

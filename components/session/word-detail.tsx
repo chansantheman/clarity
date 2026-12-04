@@ -1,7 +1,7 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { usePaywall } from '@/hooks/use-paywall';
 import { isUpgradeError } from '@/services/pro-access';
-import { Cancel01Icon, Mic01Icon, VolumeHighIcon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Mic, Volume2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,11 +69,11 @@ function guidance(word: ResultWord, canCompare: boolean): string {
  * the other button spinning. */
 function Action({
   label,
-  icon,
+  icon: Icon,
   onPress,
 }: {
   label: string;
-  icon: typeof VolumeHighIcon;
+  icon: LucideIcon;
   onPress: () => Promise<void>;
 }) {
   const { colors } = useTheme();
@@ -103,8 +103,7 @@ function Action({
       {busy ? (
         <ActivityIndicator size="small" color={colors.secondary} />
       ) : (
-        <HugeiconsIcon
-          icon={icon}
+        <Icon
           size={spacing.xl}
           color={failed ? colors.tertiary : colors.foreground}
           strokeWidth={1.5}
@@ -208,8 +207,7 @@ export function WordDetail({ word, audioUri, onDismiss }: WordDetailProps) {
               styles.close,
               { backgroundColor: colors.fill, opacity: pressed ? 0.6 : 1 },
             ]}>
-            <HugeiconsIcon
-              icon={Cancel01Icon}
+            <X
               size={spacing.xxl}
               color={colors.foreground}
             />
@@ -241,9 +239,9 @@ export function WordDetail({ word, audioUri, onDismiss }: WordDetailProps) {
 
       {word.status !== 'inserted' ? (
         <View style={styles.actions}>
-          <Action label="Hear it" icon={VolumeHighIcon} onPress={hearTarget} />
+          <Action label="Hear it" icon={Volume2} onPress={hearTarget} />
           {canHearOwn ? (
-            <Action label="Hear yours" icon={Mic01Icon} onPress={hearOwn} />
+            <Action label="Hear yours" icon={Mic} onPress={hearOwn} />
           ) : null}
         </View>
       ) : null}

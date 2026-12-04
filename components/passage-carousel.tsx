@@ -1,5 +1,4 @@
-import { PlayIcon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { Play } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
@@ -193,7 +192,7 @@ const PassageCard = memo(function PassageCard({
 
   const buttonContent = (
     <>
-      <HugeiconsIcon icon={PlayIcon} size={15} color={themeColors.light.onArtwork} />
+      <Play size={15} color={themeColors.light.onArtwork} fill={themeColors.light.onArtwork} />
       <ThemedText variant="subhead" style={styles.buttonLabel}>
         Start
       </ThemedText>

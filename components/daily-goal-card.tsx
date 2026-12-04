@@ -1,4 +1,4 @@
-import { Mic02Icon } from '@hugeicons-pro/core-solid-rounded';
+import { Mic } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -140,7 +140,7 @@ export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) 
 
       <PrimaryButton
         title="Start Practicing"
-        icon={Mic02Icon}
+        icon={Mic}
         onPress={onStartPractice}
         style={styles.button}
       />

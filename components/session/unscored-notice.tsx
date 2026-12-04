@@ -1,5 +1,4 @@
-import { MicOff01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { MicOff } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/ui';
@@ -27,7 +26,7 @@ export function UnscoredNotice({ title, detail }: UnscoredNoticeProps) {
   return (
     <View style={styles.container}>
       <View style={[styles.iconTile, { backgroundColor: colors.fill }]}>
-        <HugeiconsIcon icon={MicOff01Icon} size={26} color={colors.secondary} strokeWidth={1.5} />
+        <MicOff size={26} color={colors.secondary} strokeWidth={1.5} />
       </View>
       <ThemedText variant="title" style={styles.centered}>
         {title}

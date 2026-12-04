@@ -1,8 +1,8 @@
-import { HugeiconsIcon } from '@hugeicons/react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/ui';
-import { SKILL_ICONS, SKILL_LABELS } from '@/constants/metrics';
+import { SKILL_LABELS } from '@/constants/metrics';
+import { SKILL_ICONS } from '@/constants/skill-icons';
 import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { SkillKey } from '@/types/history';
@@ -42,14 +42,14 @@ export type SkillRowProps = {
 
 export function SkillRow({ skill, score, caption, delta, focus = false }: SkillRowProps) {
   const { colors } = useTheme();
+  const SkillIcon = SKILL_ICONS[skill];
 
   return (
     <View style={styles.row}>
       <View style={styles.header}>
         {/* Fixed-width slot keeps names in one vertical lane across all rows. */}
         <View style={styles.iconSlot}>
-          <HugeiconsIcon
-            icon={SKILL_ICONS[skill]}
+          <SkillIcon
             size={18}
             color={colors.tertiary}
             strokeWidth={1.8}

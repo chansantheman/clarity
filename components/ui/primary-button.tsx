@@ -1,4 +1,4 @@
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { Image, Pressable, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
@@ -15,7 +15,7 @@ const HEIGHTS = buttons.height;
 export type PrimaryButtonProps = {
   title: string;
   onPress: () => void;
-  icon?: IconSvgElement;
+  icon?: LucideIcon;
   /** Original provider artwork, such as Google's full-color brand asset. */
   iconImage?: ImageSourcePropType;
   variant?: 'primary' | 'secondary';
@@ -42,7 +42,7 @@ export type PrimaryButtonProps = {
 export function PrimaryButton({
   title,
   onPress,
-  icon,
+  icon: Icon,
   iconImage,
   variant = 'primary',
   size = 'lg',
@@ -64,8 +64,8 @@ export function PrimaryButton({
     <>
       {iconImage != null ? (
         <Image source={iconImage} accessible={false} resizeMode="contain" style={{ width: buttons.iconSize[size], height: buttons.iconSize[size] }} />
-      ) : icon != null && (
-        <HugeiconsIcon icon={icon} size={buttons.iconSize[size]} color={secondary ? colors.foreground : colors.inverseLabel} />
+      ) : Icon != null && (
+        <Icon size={buttons.iconSize[size]} color={secondary ? colors.foreground : colors.inverseLabel} fill={secondary ? colors.foreground : colors.inverseLabel} />
       )}
       <ThemedText variant="headline" tone={secondary ? 'primary' : 'inverse'} style={styles.label}>
         {title}

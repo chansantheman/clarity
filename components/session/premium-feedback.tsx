@@ -1,10 +1,4 @@
-import {
-  AiSparklesIcon,
-  AlertCircleIcon,
-  Mic01Icon,
-  Refresh01Icon,
-} from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { CircleAlert, Mic, RefreshCw, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -61,6 +55,7 @@ export function PremiumFeedback({
   const { requirePro } = usePaywall();
   const [error, setError] = useState<string | null>(null);
   const [recordingMissing, setRecordingMissing] = useState(false);
+  const RetryIcon = recordingMissing ? Mic : RefreshCw;
   const [processing, setProcessing] = useState(false);
   const [locked, setLocked] = useState(false);
   const inFlight = useRef(false);
@@ -153,8 +148,7 @@ export function PremiumFeedback({
 
           <View style={styles.lockedHeader}>
             <View style={[styles.iconBed, { backgroundColor: colors.fill }]}>
-              <HugeiconsIcon
-                icon={AiSparklesIcon}
+              <Sparkles
                 size={18}
                 color={colors.foreground}
                 strokeWidth={1.8}
@@ -225,7 +219,7 @@ export function PremiumFeedback({
 
           <PrimaryButton
             title="Unlock feedback"
-            icon={AiSparklesIcon}
+            icon={Sparkles}
             size="md"
             onPress={() => {
               void requirePro(async () => {
@@ -275,8 +269,7 @@ export function PremiumFeedback({
         <GlassSurface radius="lg" tint="strong" style={styles.errorCard}>
           <View style={styles.errorHeader}>
             <View style={[styles.iconBed, { backgroundColor: colors.fill }]}>
-              <HugeiconsIcon
-                icon={AlertCircleIcon}
+              <CircleAlert
                 size={18}
                 color={colors.secondary}
                 strokeWidth={1.8}
@@ -301,12 +294,7 @@ export function PremiumFeedback({
               { backgroundColor: colors.fill },
               pressed && styles.pressed,
             ]}>
-            <HugeiconsIcon
-              icon={recordingMissing ? Mic01Icon : Refresh01Icon}
-              size={16}
-              color={colors.foreground}
-              strokeWidth={1.8}
-            />
+            <RetryIcon size={16} color={colors.foreground} strokeWidth={1.8} />
             <ThemedText variant="footnote" weight="semibold" tone="primary">
               {recordingMissing ? 'Start another practice' : 'Retry detailed feedback'}
             </ThemedText>

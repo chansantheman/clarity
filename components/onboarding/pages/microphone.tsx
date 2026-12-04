@@ -1,6 +1,5 @@
-import { Mic01Icon, Shield01Icon, VoiceIcon } from '@hugeicons-pro/core-stroke-rounded';
-import { Tick02Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { AudioLines, Check, Mic, Shield } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { useEffect, useRef, useState } from 'react';
@@ -24,10 +23,10 @@ const SIMULATED_SPEECH =
   process.env.EXPO_PUBLIC_AUTOMATION === '1' &&
   process.env.EXPO_PUBLIC_MOCK_PRACTICE === '1';
 
-const ROWS: { icon: IconSvgElement; text: string }[] = [
-  { icon: Mic01Icon, text: 'Microphone, so Clarity can hear you read.' },
-  { icon: VoiceIcon, text: 'Speech recognition, so it can follow the words and score them.' },
-  { icon: Shield01Icon, text: 'Your recording is sent to a speech service to be scored.' },
+const ROWS: { icon: LucideIcon; text: string }[] = [
+  { icon: Mic, text: 'Microphone, so Clarity can hear you read.' },
+  { icon: AudioLines, text: 'Speech recognition, so it can follow the words and score them.' },
+  { icon: Shield, text: 'Your recording is sent to a speech service to be scored.' },
 ];
 
 /**
@@ -156,7 +155,7 @@ export default function MicrophoneStep({ active }: { active: boolean }) {
       <View style={styles.rows}>
         {ROWS.map((row) => (
           <View key={row.text} style={styles.row}>
-            <HugeiconsIcon icon={row.icon} size={onboarding.iconSize} color={colors.secondary} />
+            <row.icon size={onboarding.iconSize} color={colors.secondary} />
             <ThemedText variant="subheadProse" tone="secondary" style={styles.rowText}>
               {row.text}
             </ThemedText>
@@ -164,7 +163,7 @@ export default function MicrophoneStep({ active }: { active: boolean }) {
         ))}
         {ready ? (
           <View style={styles.row}>
-            <HugeiconsIcon icon={Tick02Icon} size={onboarding.iconSize} color={colors.accent} />
+            <Check size={onboarding.iconSize} color={colors.accent} />
             <ThemedText variant="bodyProse" style={styles.rowText}>
               {state === 'simulated'
                 ? 'Scripted speech is ready for simulator testing.'

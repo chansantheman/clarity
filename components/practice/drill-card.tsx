@@ -1,10 +1,10 @@
-import { HugeiconsIcon } from '@hugeicons/react-native';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GlassSurface, ThemedText } from '@/components/ui';
 import { DRILL_META } from '@/constants/drills';
-import { SKILL_ICONS, SKILL_LABELS } from '@/constants/metrics';
+import { SKILL_LABELS } from '@/constants/metrics';
+import { SKILL_ICONS } from '@/constants/skill-icons';
 import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Passage } from '@/types/session';
@@ -32,12 +32,13 @@ export function DrillCard({ drill, onStart }: DrillCardProps) {
     onStart(drill);
   };
 
+  const SkillIcon = meta ? SKILL_ICONS[meta.skill] : SKILL_ICONS.accuracy;
+
   return (
     <Pressable accessibilityRole="button" onPress={handlePress} style={styles.item}>
       <GlassSurface radius="lg" interactive style={styles.card}>
         <View style={[styles.iconBed, { backgroundColor: colors.fillTranslucent }]}>
-          <HugeiconsIcon
-            icon={meta ? SKILL_ICONS[meta.skill] : SKILL_ICONS.accuracy}
+          <SkillIcon
             size={22}
             color={colors.foreground}
             strokeWidth={1.5}

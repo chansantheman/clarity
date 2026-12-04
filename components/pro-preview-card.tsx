@@ -1,10 +1,5 @@
-import {
-  AiSparklesIcon,
-  AudioWave01Icon,
-  Target02Icon,
-} from '@hugeicons-pro/core-stroke-rounded';
-import { Mic02Icon } from '@hugeicons-pro/core-solid-rounded';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { AudioWaveform, Mic, Sparkles, Target } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -24,10 +19,10 @@ const BADGE_ICON_BED = 28;
 const PIP_WIDTH = 4;
 const PIP_HEIGHT = 14;
 
-const PREVIEW_CAPABILITIES: readonly { icon: IconSvgElement; label: string }[] = [
-  { icon: AudioWave01Icon, label: 'Sound scores' },
-  { icon: AiSparklesIcon, label: 'AI Coach' },
-  { icon: Target02Icon, label: 'Word drill' },
+const PREVIEW_CAPABILITIES: readonly { icon: LucideIcon; label: string }[] = [
+  { icon: AudioWaveform, label: 'Sound scores' },
+  { icon: Sparkles, label: 'AI Coach' },
+  { icon: Target, label: 'Word drill' },
 ];
 
 export function ProPreviewCard({ style }: { style?: StyleProp<ViewStyle> }) {
@@ -80,8 +75,7 @@ export function ProPreviewCard({ style }: { style?: StyleProp<ViewStyle> }) {
       <View style={styles.topRow}>
         <View style={styles.eyebrowGroup}>
           <View style={[styles.iconBed, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon
-              icon={AiSparklesIcon}
+            <Sparkles
               size={16}
               color={colors.foreground}
               strokeWidth={1.8}
@@ -128,9 +122,9 @@ export function ProPreviewCard({ style }: { style?: StyleProp<ViewStyle> }) {
       </View>
 
       <View style={styles.chips}>
-        {PREVIEW_CAPABILITIES.map(({ icon, label }) => (
+        {PREVIEW_CAPABILITIES.map(({ icon: Icon, label }) => (
           <View key={label} style={[styles.chip, { backgroundColor: colors.fill }]}>
-            <HugeiconsIcon icon={icon} size={14} color={colors.secondary} strokeWidth={1.8} />
+            <Icon size={14} color={colors.secondary} strokeWidth={1.8} />
             <ThemedText variant="caption" weight="semibold" tone="secondary">
               {label}
             </ThemedText>
@@ -140,7 +134,7 @@ export function ProPreviewCard({ style }: { style?: StyleProp<ViewStyle> }) {
 
       <PrimaryButton
         size="md"
-        icon={exhausted ? AiSparklesIcon : Mic02Icon}
+        icon={exhausted ? Sparkles : Mic}
         title={
           busy
             ? 'Preparing feedback…'

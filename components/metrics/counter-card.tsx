@@ -1,4 +1,4 @@
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { GlassSurface, ThemedText } from '@/components/ui';
@@ -20,7 +20,7 @@ const DELTA_HEIGHT = 16;
  * of practice to color it by.
  */
 export type CounterCardProps = {
-  icon: IconSvgElement;
+  icon: LucideIcon;
   label: string;
   value: number;
   /** Sits after the value, e.g. "min", "runs", "days". */
@@ -33,7 +33,7 @@ export type CounterCardProps = {
 };
 
 export function CounterCard({
-  icon,
+  icon: Icon,
   label,
   value,
   unit,
@@ -46,7 +46,7 @@ export function CounterCard({
   return (
     <GlassSurface radius="lg" style={[styles.card, style]}>
       <View style={styles.header}>
-        <HugeiconsIcon icon={icon} size={15} color={colors.tertiary} strokeWidth={1.9} />
+        <Icon size={15} color={colors.tertiary} strokeWidth={1.9} />
         <ThemedText variant="footnote" tone="secondary" style={styles.label} numberOfLines={1}>
           {label}
         </ThemedText>

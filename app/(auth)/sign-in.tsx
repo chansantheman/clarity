@@ -1,4 +1,4 @@
-import { AppleIcon } from '@hugeicons-pro/core-solid-rounded';
+import { Apple } from 'lucide-react-native';
 import { useSignIn } from '@clerk/expo';
 import { useSignInWithApple } from '@clerk/expo/apple';
 import { useSignInWithGoogle } from '@clerk/expo/google';
@@ -248,7 +248,7 @@ export default function SignInScreen() {
           {Platform.OS === 'ios' ? (
             <PrimaryButton
               title="Continue with Apple"
-              icon={AppleIcon}
+              icon={Apple}
               disabled={busy}
               onPress={() => run('apple', startAppleAuthenticationFlow)}
             />

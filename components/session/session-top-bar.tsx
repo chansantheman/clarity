@@ -1,5 +1,4 @@
-import { ArrowDown01Icon } from '@hugeicons-pro/core-stroke-rounded';
-import { HugeiconsIcon } from '@hugeicons/react-native';
+import { ChevronDown } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -78,7 +77,7 @@ export function SessionTopBar({ onDismiss, onTextSize, children }: SessionTopBar
         ]}
         pointerEvents="box-none">
         <CircleButton onPress={onDismiss}>
-          <HugeiconsIcon icon={ArrowDown01Icon} size={24} color={colors.foreground} strokeWidth={2} />
+          <ChevronDown size={24} color={colors.foreground} strokeWidth={2} />
         </CircleButton>
 
         <View style={styles.center} pointerEvents="none">

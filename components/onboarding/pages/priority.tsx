@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { ChoiceRow, OnboardingScreen } from '@/components/onboarding';
 import { OptionCard } from '@/components/ui';
-import { SKILL_GOALS, SKILL_ICONS, SKILL_LABELS, SKILL_ORDER } from '@/constants/metrics';
+import { SKILL_GOALS, SKILL_LABELS, SKILL_ORDER } from '@/constants/metrics';
+import { SKILL_ICONS } from '@/constants/skill-icons';
 import { spacing } from '@/constants/theme';
 import { useSetting } from '@/hooks/use-settings';
 import type { SkillKey } from '@/types/history';
