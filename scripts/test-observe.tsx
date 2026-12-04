@@ -157,7 +157,7 @@ check(!['secret-key', 'secret-grant', 'Private provider', 'Private coaching'].so
 mock.module('expo-router', () => ({ router: {} }));
 mock.module('expo-haptics', () => ({ selectionAsync() {} }));
 mock.module('@hugeicons/react-native', () => ({ HugeiconsIcon: 'Icon' }));
-mock.module('lucide-react-native', () => new Proxy({}, { get: () => 'Icon' }));
+mock.module('lucide-react-native', () => ({ Sparkles: 'Icon', CircleAlert: 'Icon', Mic: 'Icon', RefreshCw: 'Icon', RotateCw: 'Icon', RotateCcw: 'Icon', Check: 'Icon', CircleCheck: 'Icon', Lock: 'Icon', Play: 'Icon', Pause: 'Icon', Square: 'Icon', Volume2: 'Icon', Crown: 'Icon', Flame: 'Icon', X: 'Icon', ChevronDown: 'Icon', ChevronRight: 'Icon', ChevronUp: 'Icon', ChevronLeft: 'Icon' }));
 mock.module('../components/loading-spinner', () => ({ LoadingSpinner: () => null }));
 mock.module('../components/metrics', () => ({ TickBar: () => null }));
 mock.module('../hooks/use-theme', () => ({ useTheme: () => ({ colors: {}, scheme: 'light' }) }));
