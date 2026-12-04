@@ -42,10 +42,22 @@ const FALLBACK_STATE: DuoFoldState = {
   occlusions: [],
 };
 
+function normalizeState(raw: Partial<DuoFoldState> | null | undefined): DuoFoldState {
+  if (!raw) return FALLBACK_STATE;
+  return {
+    isSupported: Boolean(raw.isSupported),
+    status: raw.status ?? 'unsupported',
+    angle: typeof raw.angle === 'number' ? raw.angle : Math.PI,
+    verticalBarEdge: raw.verticalBarEdge ?? 'unspecified',
+    division: raw.division ?? null,
+    occlusions: Array.isArray(raw.occlusions) ? raw.occlusions : [],
+  };
+}
+
 export function getDuoFoldState(): DuoFoldState {
   if (!NativeDuoFold) return FALLBACK_STATE;
   try {
-    return NativeDuoFold.getFoldState();
+    return normalizeState(NativeDuoFold.getFoldState());
   } catch {
     return FALLBACK_STATE;
   }
@@ -53,6 +65,6 @@ export function getDuoFoldState(): DuoFoldState {
 
 export function subscribeDuoFold(listener: (state: DuoFoldState) => void): () => void {
   if (!NativeDuoFold) return () => {};
-  const sub = NativeDuoFold.addListener('onFoldChange', listener);
+  const sub = NativeDuoFold.addListener('onFoldChange', (raw) => listener(normalizeState(raw)));
   return () => sub.remove();
 }

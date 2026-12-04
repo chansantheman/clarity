@@ -31,7 +31,7 @@ export function useDuoFold(): DuoFoldInfo {
   const isTabletop = Boolean(div?.isActive && div.width > div.height);
   const isBookFold = Boolean(div?.isActive && div.height > div.width);
 
-  const railOcclusionBottom = state.occlusions.reduce((maxY, region) => {
+  const railOcclusionBottom = (state.occlusions ?? []).reduce((maxY, region) => {
     if (!region.isActive) return maxY;
     return Math.max(maxY, region.y + region.height);
   }, 0);
