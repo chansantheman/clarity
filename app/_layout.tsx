@@ -18,6 +18,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthBridge } from "@/components/auth-bridge";
 import { ConvexSync } from "@/components/convex-sync";
 import { ProgressiveBlur } from "@/components/glass-tabs";
+import { BACKEND_ENABLED, CLERK_PUBLISHABLE_KEY, CONVEX_URL } from "@/constants/backend";
 import { ObserveErrorFallback } from "@/components/observe-error-fallback";
 import { IntroRevealProvider, SplashOverlay } from "@/components/splash";
 import { fontAssets, fonts, type ColorSchemeName } from "@/constants/theme";
@@ -63,8 +64,6 @@ configureObserve();
  * throw is what `ObserveErrorBoundary` below can catch and report; a module
  * scope throw happens before any boundary exists.
  */
-const CLERK_PUBLISHABLE_KEY =
-  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
 
 /**
  * Same explicit-read rule as the Clerk key. Also NOT asserted at module scope,
@@ -81,7 +80,6 @@ const CLERK_PUBLISHABLE_KEY =
  * exactly that after `EXPO_PUBLIC_CONVEX_URL` was left out of the EAS
  * production environment.
  */
-const CONVEX_URL = process.env.EXPO_PUBLIC_CONVEX_URL ?? "";
 
 let convexClient: ConvexReactClient | null = null;
 let convexOwner: string | null | undefined;
@@ -204,11 +202,17 @@ function NavThemeProvider({ children }: { children: ReactNode }) {
  * signed out that must be sign-in. Guard flips also drop the removed group's
  * history, which is why sign-out needs no `router.replace` anywhere.
  */
+/** Clerk's session when a backend is configured; a constant stub otherwise
+ * (`BACKEND_ENABLED` never changes, so hook order is stable). */
+const useRootAuth: () => { isLoaded: boolean; isSignedIn: boolean | undefined } = BACKEND_ENABLED
+  ? useAuth
+  : () => ({ isLoaded: true, isSignedIn: true });
+
 function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
   // Badges already satisfied by existing history are acknowledged silently, once.
   // Here rather than on a screen, so it happens no matter where the app opens.
   useBadgeBackfill();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useRootAuth();
   const { colors } = useTheme();
   const { onboardingCompletedAt } = useSettings();
   // Opt-in local replay. Finishing writes a new timestamp and exits normally;
@@ -218,9 +222,13 @@ function RootNavigator({ scheme }: { scheme: ColorSchemeName }) {
     __DEV__ &&
     process.env.EXPO_PUBLIC_PREVIEW_ONBOARDING === "1" &&
     onboardingCompletedAt === onboardingAtLaunch;
-  const signedIn = isLoaded
-    ? isSignedIn === true
-    : getLastSignedInUserId() !== null;
+  // No backend configured: there is no account to sign in to, so the app is
+  // always "signed in" locally and goes straight to onboarding, then the tabs.
+  const signedIn = !BACKEND_ENABLED
+    ? true
+    : isLoaded
+      ? isSignedIn === true
+      : getLastSignedInUserId() !== null;
   const onboarded = onboardingCompletedAt != null && !replayOnboarding;
 
   // The modal header. iOS: transparent, with the shared progressive blur, so
@@ -356,36 +364,7 @@ function RootLayout() {
   );
   const holdGate = !splashDone && onboardingCompletedAt == null && !settingsResolved;
 
-  return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      {/* A render error anywhere below here used to take the app down with
-          nothing recorded: React never routes render errors through the
-          `ErrorUtils` handler that already reports every other unhandled JS
-          error to Observe. Keep the boundary above the providers so it also
-          catches their render errors. */}
-      <ObserveErrorBoundary fallback={(props) => <ObserveErrorFallback {...props} />}>
-        {/* Keyboard frame tracking for `KeyboardStickyView`, so a committing
-            button can ride the keyboard up frame-for-frame. */}
-        <KeyboardProvider>
-          {/* The route gate reads the Clerk session. `tokenCache` keeps it
-            across relaunches and `resourceCache` lets Clerk resolve it offline. */}
-          <ClerkProvider
-            publishableKey={CLERK_PUBLISHABLE_KEY}
-            tokenCache={tokenCache}
-            __experimental_resourceCache={resourceCache}
-          >
-            {/* Convex, authenticated by the Clerk session above it. Renders
-              its children unconditionally and never gates. `useConvexAuth`,
-              `<Authenticated>`, and `<AuthLoading>` belong ONLY inside
-              ConvexSync: the root gate below is synchronous and offline-first,
-              and a Convex gate would put a network wait in front of a
-              returning user's own local data. */}
-            <AccountBoundary>
-            <ConvexRoot>
-            <AuthBridge />
-            <ConvexSync />
-            {/* Start the RevenueCat customer-info read before the routes mount
-              so each screen can read its entitlement on the first render. */}
+  const shell = (
             <SubscriptionProvider>
               {/* Observe's TTI is reported by each screen, but only once the
                 splash overlay is gone: until then it covers the routes and eats
@@ -411,9 +390,43 @@ function RootLayout() {
                 </IntroRevealProvider>
               </AppReadyProvider>
             </SubscriptionProvider>
-            </ConvexRoot>
-            </AccountBoundary>
-          </ClerkProvider>
+  );
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      {/* A render error anywhere below here used to take the app down with
+          nothing recorded: React never routes render errors through the
+          `ErrorUtils` handler that already reports every other unhandled JS
+          error to Observe. Keep the boundary above the providers so it also
+          catches their render errors. */}
+      <ObserveErrorBoundary fallback={(props) => <ObserveErrorFallback {...props} />}>
+        {/* Keyboard frame tracking for `KeyboardStickyView`, so a committing
+            button can ride the keyboard up frame-for-frame. */}
+        <KeyboardProvider>
+          {/* The route gate reads the Clerk session. `tokenCache` keeps it
+            across relaunches and `resourceCache` lets Clerk resolve it offline. */}
+          {BACKEND_ENABLED ? (
+            <ClerkProvider
+              publishableKey={CLERK_PUBLISHABLE_KEY}
+              tokenCache={tokenCache}
+              __experimental_resourceCache={resourceCache}
+            >
+              {/* Convex, authenticated by the Clerk session above it. Renders
+                its children unconditionally and never gates. `useConvexAuth`,
+                `<Authenticated>`, and `<AuthLoading>` belong ONLY inside
+                ConvexSync: the root gate is synchronous and offline-first. */}
+              <AccountBoundary>
+                <ConvexRoot>
+                  <AuthBridge />
+                  <ConvexSync />
+                  {shell}
+                </ConvexRoot>
+              </AccountBoundary>
+            </ClerkProvider>
+          ) : (
+            // No Clerk/Convex keys: run local-first. See constants/backend.ts.
+            shell
+          )}
         </KeyboardProvider>
       </ObserveErrorBoundary>
     </GestureHandlerRootView>

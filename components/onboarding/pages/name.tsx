@@ -1,4 +1,4 @@
-import { useUser } from '@clerk/expo';
+import { useAccountUser } from '@/hooks/use-account';
 import { useEffect, useRef, useState } from 'react';
 
 import { OnboardingInput, OnboardingScreen } from '@/components/onboarding';
@@ -12,7 +12,7 @@ const MAX_NAME = 24;
  * supply, so most people confirm rather than type.
  */
 export default function NameStep({ onContinue }: { onContinue: () => void }) {
-  const { user } = useUser();
+  const { user } = useAccountUser();
   const [stored, setStored] = useSetting('displayName');
   const [name, setName] = useState(stored);
   const [writeFailed, setWriteFailed] = useState(false);

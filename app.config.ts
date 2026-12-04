@@ -1,6 +1,5 @@
 import { ConfigContext, ExpoConfig } from 'expo/config';
 import { assertProductionEnvironment } from './lib/release-config';
-import withSceneDelegate from './plugins/with-scene-delegate';
 
 // app.json stays the base layer. This file overrides only what varies per app
 // variant, so `development`, `preview`, and `production` builds install side by
@@ -123,7 +122,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...plugins,
       './plugins/with-iphone-duo',
       ['expo-dev-client', { addGeneratedScheme: process.env.APP_VARIANT === 'development' }],
-      withSceneDelegate,
-    ] as ExpoConfig['plugins'],
+    ],
   };
 };

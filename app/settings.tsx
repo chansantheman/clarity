@@ -1,5 +1,3 @@
-import { useClerk, useUser } from '@clerk/expo';
-import { useMutation } from 'convex/react';
 import { ChevronRight, CircleCheck, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Observe } from 'expo-observe';
@@ -27,7 +25,8 @@ import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useProAccess } from '@/hooks/use-pro-access';
 import { useSetting } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
-import { api } from '@/convex/_generated/api';
+import { BACKEND_ENABLED } from '@/constants/backend';
+import { useAccountSignOut, useAccountUser, useDeleteRemoteBatch } from '@/hooks/use-account';
 import { deleteAccount, signOutAndClear } from '@/services/account';
 import type { SkillKey } from '@/types/history';
 
@@ -124,10 +123,10 @@ function SettingsContent() {
 
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { user } = useAccountUser();
+  const { signOut } = useAccountSignOut();
   const pro = useProAccess();
-  const deleteRemoteBatch = useMutation(api.account.deleteAll);
+  const deleteRemoteBatch = useDeleteRemoteBatch();
   const [displayName, setDisplayName] = useSetting('displayName');
   const [accentLocale, setAccentLocale] = useSetting('accentLocale');
   const [goalMinutes, setGoalMinutes] = useSetting('goalMinutes');
@@ -296,6 +295,8 @@ function SettingsContent() {
               </View>
             </>
           ) : null}
+          {BACKEND_ENABLED ? (
+            <>
           <RowDivider />
           <Pressable
             accessibilityRole="button"
@@ -316,6 +317,8 @@ function SettingsContent() {
               Delete account
             </ThemedText>
           </Pressable>
+            </>
+          ) : null}
         </SettingsCard>
 
         <Eyebrow>SCRIPTURE</Eyebrow>
