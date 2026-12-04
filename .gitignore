@@ -42,6 +42,3 @@ yarn-error.*
 /android
 
 .env.eas-simulator
-
-# agent-device evidence (screenshots, videos, traces)
-artifacts/

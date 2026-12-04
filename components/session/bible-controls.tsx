@@ -3,7 +3,7 @@ import { ArrowRight, Check, Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
 import { SpeechRibbon } from '@/components/session/speech-ribbon';
@@ -31,6 +31,8 @@ export type BibleControlsProps = {
   /** When false the finished pill waits for a tap instead of rolling on after
    * three seconds, and the countdown hairline is not drawn. Settings owns it. */
   autoAdvance?: boolean;
+  /** When true, renders inline for the wide two-pane right margin instead of fixed to the bottom. */
+  docked?: boolean;
 };
 
 export function BibleControls({
@@ -46,8 +48,9 @@ export function BibleControls({
   onDismiss,
   onContinue,
   autoAdvance = true,
+  docked = false,
 }: BibleControlsProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = sessionColors[scheme];
   const foreground = palette[scheme].foreground;
@@ -121,20 +124,43 @@ export function BibleControls({
     </View>
   );
 
+  const glassCard = (
+    <View style={styles.card}>
+      {hasGlass ? <GlassView glassEffectStyle="regular" style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCard }]} /> : <View style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCardSolid }]} />}
+      {card}
+    </View>
+  );
+
+  if (docked) return glassCard;
+
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
-      <ProgressiveBlur direction="bottom" tint={scheme} style={[styles.blur, { top: -CHROME_BLUR_BLEED, bottom: -(insets.bottom + 8) }]} />
-      <View style={styles.card}>
-        {hasGlass ? <GlassView glassEffectStyle="regular" style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCard }]} /> : <View style={[StyleSheet.absoluteFill, styles.shape, { backgroundColor: theme.controlCardSolid }]} />}
-        {card}
-      </View>
+    <View
+      style={[
+        styles.wrap,
+        { bottom: insets.bottom + 8, left: insets.left + 12, right: insets.right + 12 },
+      ]}
+      pointerEvents="box-none">
+      <ProgressiveBlur
+        direction="bottom"
+        tint={scheme}
+        style={[
+          styles.blur,
+          {
+            top: -CHROME_BLUR_BLEED,
+            bottom: -(insets.bottom + 8),
+            left: -(insets.left + 12),
+            right: -(insets.right + 12),
+          },
+        ]}
+      />
+      {glassCard}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 12, right: 12 },
-  blur: { position: 'absolute', left: -12, right: -12 },
+  wrap: { position: 'absolute' },
+  blur: { position: 'absolute' },
   card: { borderRadius: 40, borderCurve: 'continuous', overflow: 'hidden' },
   shape: { borderRadius: 40, borderCurve: 'continuous' },
   cardContent: { padding: 16 },
@@ -146,9 +172,9 @@ const styles = StyleSheet.create({
   /** DISABLED, not pressed — opacity's one legitimate job. */
   disabled: { opacity: 0.75 },
   smallPill: { height: CIRCLE, paddingHorizontal: 20, borderRadius: CIRCLE / 2, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 17, fontFamily: fonts.semibold },
+  label: { fontSize: 17, ...fonts.semibold },
   autoHairline: { position: 'absolute', left: 20, right: 20, bottom: 0, height: 2 },
   errorWrap: { alignItems: 'center', paddingTop: 6 },
-  errorTitle: { fontSize: 17, fontFamily: fonts.semibold },
-  errorMessage: { fontSize: 14, fontFamily: fonts.medium, textAlign: 'center', marginTop: 4, paddingHorizontal: 8 },
+  errorTitle: { fontSize: 17, ...fonts.semibold },
+  errorMessage: { fontSize: 14, ...fonts.medium, textAlign: 'center', marginTop: 4, paddingHorizontal: 8 },
 });

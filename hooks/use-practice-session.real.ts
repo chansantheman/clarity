@@ -7,20 +7,29 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { File, Paths } from 'expo-file-system';
+import { Observe } from 'expo-observe';
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 
-import { REDUCE } from '@/constants/motion';
+import { PREVIEW_MS } from '@/convex/proPolicy';
+import { PremiumError } from '@/services/pro-access';
 import { tokenizePassage } from '@/lib/passage-text';
 import { PassageAligner } from '@/services/alignment';
 import { assessSession } from '@/services/azure-pronunciation';
 import {
   buildContextualStrings,
   selectBestHypothesis,
+  withBorrowedTimings,
 } from '@/services/live-recognition';
+import {
+  audioProcessingFailed,
+  recognitionFallback,
+  scoringDegraded,
+} from '@/services/observe-events';
 import { claimEngine, releaseEngine } from '@/services/recognition-owner';
+import { getAccentLocale } from '@/services/settings';
 import {
   buildAzureResult,
   buildChunks,
@@ -199,10 +208,9 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       const observedAnimation = withTiming(observed, {
         duration: 70,
         easing: Easing.out(Easing.quad),
-        reduceMotion: REDUCE,
       });
       currentWordFraction.value = resetForNewWord
-        ? withSequence(withTiming(0, { duration: 0, reduceMotion: REDUCE }), observedAnimation)
+        ? withSequence(withTiming(0, { duration: 0 }), observedAnimation)
         : observedAnimation;
       return;
     }
@@ -211,20 +219,13 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     const catchUp = withTiming(observed, {
       duration: 55,
       easing: Easing.out(Easing.quad),
-      reduceMotion: REDUCE,
     });
-    // Under Reduce Motion this resolves instantly, so the active word reads as
-    // ~fully spoken the moment it becomes active. That is the right trade: the
-    // highlight is still on the correct word, and a highlight that creeps
-    // continuously across the screen is precisely the motion the setting exists
-    // to stop.
     const coast = withTiming(0.94, {
       duration: remainingMs,
       easing: Easing.linear,
-      reduceMotion: REDUCE,
     });
     currentWordFraction.value = resetForNewWord
-      ? withSequence(withTiming(0, { duration: 0, reduceMotion: REDUCE }), catchUp, coast)
+      ? withSequence(withTiming(0, { duration: 0 }), catchUp, coast)
       : withSequence(catchUp, coast);
   };
 
@@ -251,21 +252,20 @@ export function usePracticeSession(passage: Passage): PracticeSession {
   const fail = (code: PracticeErrorCode, message: string) => {
     const m = machineRef.current!;
     if (m.status === 'done') return;
-    if (m.listeningSinceWall != null) {
-      m.accumulatedActiveMs += Date.now() - m.listeningSinceWall;
-      m.listeningSinceWall = null;
-    }
     m.expectEnd = true;
+    m.listeningSinceWall = null;
     m.speechActive = false;
     cancelAnimation(currentWordFraction);
     currentWordFraction.value = 0;
-    meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
+    meterLevel.value = withTiming(0, { duration: 160 });
     try {
       ExpoSpeechRecognitionModule.abort();
     } catch {
       // recognizer may already be inactive
     }
     if (mounted.current) setError({ code, message });
+    // The error UI tells the user; this tells us. Which code dominates decides
+    // whether the fix is the permission ask, the device matrix, or the engine.
     setStatusSafe('error');
   };
 
@@ -305,8 +305,6 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     m.sessionId = makeSessionId();
     m.retriedNetwork = false;
     m.stopping = false;
-    m.startedCount = 0;
-    m.endedCount = 0;
     m.recSession = -1;
     m.segmentUris = [];
     m.segmentActiveStartMs = [];
@@ -330,7 +328,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     }
     cancelAnimation(currentWordFraction);
     currentWordFraction.value = 0;
-    meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
+    meterLevel.value = withTiming(0, { duration: 120 });
   };
 
   // ---- native events ------------------------------------------------------
@@ -339,17 +337,17 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     const m = machineRef.current!;
     if (m.status !== 'listening' && m.status !== 'processing' && m.status !== 'paused') return;
     const atActiveMs = activeMs();
-    const best = selectBestHypothesis(
-      (event.results ?? []).map((candidate) => ({
-        transcript: candidate.transcript ?? '',
-        confidence: candidate.confidence,
-        segments: candidate.segments,
-      })),
-      m.aligner,
-      event.isFinal,
-      atActiveMs,
-    );
-    if (!best) return;
+    const hypotheses = (event.results ?? []).map((candidate) => ({
+      transcript: candidate.transcript ?? '',
+      confidence: candidate.confidence,
+      segments: candidate.segments,
+    }));
+    const chosen = selectBestHypothesis(hypotheses, m.aligner, event.isFinal, atActiveMs);
+    if (!chosen) return;
+    // Word timings ride only on the first alternative. When a rescored one wins
+    // and tokenizes identically, the timings still describe the same audio, so
+    // reattach them rather than falling back to event arrival times.
+    const best = withBorrowedTimings(chosen, hypotheses);
     m.autoRestarts = 0; // real progress — reset the restart budget
     m.lastTransientError = null;
     m.aligner.handleEvent({
@@ -420,6 +418,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         // Simulators often lack on-device model assets — retry network-based.
         m.retriedNetwork = true;
         m.mode = 'network';
+        recognitionFallback({ mode: 'passage', reason: event.error });
         return; // the trailing `end` event performs the restart
       }
       fail('recognition-unavailable', event.message || 'Speech recognition is unavailable on this device.');
@@ -449,6 +448,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     if (m.mode === 'on-device' && !m.retriedNetwork && m.lastTransientError) {
       m.retriedNetwork = true;
       m.mode = 'network';
+      recognitionFallback({ mode: 'passage', reason: m.lastTransientError.code });
       m.lastTransientError = null;
       startRecognition(m.mode);
       return;
@@ -503,7 +503,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.speechActive = false;
         cancelAnimation(currentWordFraction);
         currentWordFraction.value = 0;
-        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
+        meterLevel.value = withTiming(0, { duration: 120 });
         try {
           ExpoSpeechRecognitionModule.abort();
         } catch {
@@ -530,6 +530,10 @@ export function usePracticeSession(passage: Passage): PracticeSession {
     const durationMs = Math.max(1, Math.round(m.accumulatedActiveMs));
     const aligner = m.aligner;
     const statuses = aligner.refWordStatuses();
+    // Live pace, used only until Azure's word offsets replace it in
+    // buildAzureResult. Dividing matched words by the whole active session was
+    // biased low twice over (see paceWpmFromTimings); this is the same measure
+    // the fallback has always used, kept as the fallback.
     const paceWpm =
       aligner.matchedCount > 0 && durationMs >= 1_000
         ? Math.round(aligner.matchedCount / (durationMs / 60_000))
@@ -581,6 +585,11 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       }
     } catch (e) {
       if (__DEV__) console.warn('[practice] audio processing failed:', e);
+      // Scores survive this, so nothing surfaces to the user: the attempt just
+      // silently loses playback and falls back to a meter-derived waveform. The
+      // event says how often; the reported error says which call threw.
+      audioProcessingFailed({ mode: 'passage', segments: m.segmentUris.length });
+      Observe.reportError(e);
       audioUri = null;
       waveform = null;
     }
@@ -596,6 +605,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       paceWpm,
       targetWpm: passage.targetWpm,
       fillerCount: aligner.fillerCount,
+      discourseMarkerCount: aligner.discourseMarkerCount,
       durationMs,
       audioUri,
       waveform: waveform ?? waveformFromMeterHistory(m.meterHistory),
@@ -603,27 +613,30 @@ export function usePracticeSession(passage: Passage): PracticeSession {
       longestPauseMs: pauses.longestPauseMs,
     };
 
-    try {
-      const chunks = buildChunks(
-        tokenized,
-        aligner.timeline,
-        segmentDurations,
-        m.segmentActiveStartMs,
-      ).filter((c) => segmentBytes[c.segmentIndex] != null);
-      if (chunks.length > 0) {
-        const wavChunks = chunks.map((c) => ({
-          wavBytes: sliceWav(segmentBytes[c.segmentIndex]!, c.startMs, c.endMs),
-          referenceText: c.referenceText,
-        }));
-        const assessments = await assessSession(wavChunks);
-        const azure = buildAzureResult({ ...base, chunks, assessments });
-        if (azure) return azure;
-      }
-    } catch (e) {
-      if (__DEV__) console.warn('[practice] Azure assessment failed:', e);
-    }
+    const fallback = buildLiveFallbackResult(base);
+    const assessmentTimeline = [...aligner.timeline];
+    const activeStartMs = [...m.segmentActiveStartMs];
+    // Stop always saves basic results. Only Results can request paid assessment;
+    // abandoned reads and restarts never run it.
+    const assess: NonNullable<SessionResult['assess']> = async (context) => {
+      if (!audioUri || !(new File(audioUri).exists)) throw new PremiumError('recording_unavailable', 'That recording is no longer available. Start another practice session.');
+      let remainingPreviewMs = context.grantId ? PREVIEW_MS : Infinity;
+      const chunks = buildChunks(tokenized, assessmentTimeline, segmentDurations, activeStartMs)
+        .flatMap(chunk => {
+          const duration = Math.min(chunk.endMs - chunk.startMs, remainingPreviewMs);
+          remainingPreviewMs -= duration;
+          return duration > 0 ? [{ ...chunk, endMs: chunk.startMs + duration }] : [];
+        })
+        .filter(c => segmentBytes[c.segmentIndex] != null);
+      if (!chunks.length || fallback.spokenWords <= 0) throw new Error('There is not enough speech to assess.');
+      const wavChunks = chunks.map(c => ({ wavBytes: sliceWav(segmentBytes[c.segmentIndex]!, c.startMs, c.endMs), referenceText: c.referenceText }));
+      const assessments = await assessSession(wavChunks, { context, locale: getAccentLocale() });
+      const assessed = buildAzureResult({ ...base, chunks, assessments, segments: { durationsMs: segmentDurations, activeStartMs } });
+      if (!assessed) throw new Error('Detailed feedback could not load. Your basic results are saved.');
+      return { ...assessed, premiumContext: context, assess };
+    };
+    return { ...fallback, assess };
 
-    return buildLiveFallbackResult(base);
   };
 
   // ---- public API -----------------------------------------------------------
@@ -676,7 +689,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         if (m.status !== 'listening') return;
         m.expectEnd = true;
         setSpeechActive(m, false);
-        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
+        meterLevel.value = withTiming(0, { duration: 160 });
         accumulate();
         setStatusSafe('paused');
         try {
@@ -721,7 +734,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.expectEnd = true;
         setSpeechActive(m, false);
         currentWordFraction.value = 0;
-        meterLevel.value = withTiming(0, { duration: 120, reduceMotion: REDUCE });
+        meterLevel.value = withTiming(0, { duration: 120 });
         accumulate();
         try {
           ExpoSpeechRecognitionModule.abort();
@@ -743,7 +756,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         m.expectEnd = true;
         m.stopping = true;
         setSpeechActive(m, false);
-        meterLevel.value = withTiming(0, { duration: 160, reduceMotion: REDUCE });
+        meterLevel.value = withTiming(0, { duration: 160 });
         accumulate();
         setStatusSafe('processing');
         try {
@@ -759,6 +772,13 @@ export function usePracticeSession(passage: Passage): PracticeSession {
         } catch (e) {
           // Absolute last resort — never dead-end.
           if (__DEV__) console.warn('[practice] processing failed entirely:', e);
+          Observe.reportError(e);
+          scoringDegraded({
+            reason: 'processing-failed',
+            mode: 'passage',
+            locale: getAccentLocale(),
+            durationMs: Math.max(1, Math.round(m.accumulatedActiveMs)),
+          });
           finalResult = buildLiveFallbackResult({
             tokenized,
             statuses: m.aligner.refWordStatuses(),
@@ -766,6 +786,7 @@ export function usePracticeSession(passage: Passage): PracticeSession {
             paceWpm: 0,
             targetWpm: passage.targetWpm,
             fillerCount: m.aligner.fillerCount,
+            discourseMarkerCount: m.aligner.discourseMarkerCount,
             durationMs: Math.max(1, Math.round(m.accumulatedActiveMs)),
             audioUri: null,
             waveform: waveformFromMeterHistory(m.meterHistory),

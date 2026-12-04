@@ -32,7 +32,8 @@ type Props = {
    * loop. */
   animated?: boolean;
   borderRadius?: number;
-  strokeColor?: string;
+  /** Required: this primitive has no view on what the app's border color is. */
+  strokeColor: string;
   direction?: 'clockwise' | 'counterclockwise';
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -45,7 +46,7 @@ export function AnimatedDashedBorder({
   animationSpeed = 1500,
   animated = true,
   borderRadius = 26,
-  strokeColor = '#fff',
+  strokeColor,
   direction = 'clockwise',
   style,
   children,

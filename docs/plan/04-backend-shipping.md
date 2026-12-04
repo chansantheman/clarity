@@ -1,7 +1,7 @@
 # Phase 4: Backend, Sync, Shipping + Git Workflow
 
-Backend architecture, offline-first sync, Apple-platform integration, licensing, production
-readiness, and a git workflow written for someone who has never used git.
+Backend architecture, offline-first sync, Apple-platform integration, production readiness,
+and a git workflow written for someone who has never used git.
 
 ---
 
@@ -1143,158 +1143,16 @@ Two cautions on OTA that are easy to learn the hard way:
 
 ---
 
-## 4.9 Licensing the Bible text
+## 4.9 Translation data
 
-**The previous draft advised considering "stripping the GPL notice." That is not acceptable
-guidance and it is removed. Deleting a license declaration does not remove a license — it removes
-your evidence of which terms you accepted, which makes an accidental infringement look deliberate.
-Nobody should follow that advice, and no AI should have written it.**
+The launch translation and any later translation additions are owner-managed decisions. This
+section records only the product and engineering consequences: the active translation must have a
+stable code, a bundled or downloadable data source, generated chapter statistics, and an indexed
+SQLite artifact.
 
-Here is the accurate picture, and it is genuinely more favourable than the draft implied.
-
-### Two separate rights, and only one of them is a problem
-
-**1. The KJV translation text.** In the United States, the 1611/1769 King James Version is in the
-public domain — the English printing privilege was disregarded after the Revolutionary War and the
-text entered the public domain outside the UK. **In the United Kingdom it is different:** the KJV
-sits under a perpetual Crown copyright administered under Letters Patent by Cambridge University
-Press, Oxford University Press, and Collins. Cambridge permits up to 500 verses for
-non-commercial/liturgical use with attribution; commercial use or more requires written permission.
-The Berne Convention does not export Crown copyright or perpetual copyright, which is why the US
-status and the UK status genuinely differ.
-
-Practically: a worldwide App Store release includes the UK. `UNVERIFIED:` how aggressively the
-Letters Patent holders pursue app developers — the observable reality is that many KJV apps ship in
-the UK store without incident. This is a real-but-low-probability exposure, not a build blocker.
-Note it, do not lose sleep, and if the owner wants certainty, a short letter to Cambridge University
-Press is cheap.
-
-**2. This particular database file.** This is the actual issue, and it is a **compilation** question
-rather than a scripture question. `kjv.db`'s own `translations` row reads:
-
-```
-KJV | "# KJV: King James Version (1769) with Strongs Numbers and Morphology and CatchWords" | GPL
-```
-
-That title is the CrossWire Bible Society SWORD module of the same name. CrossWire holds copyright
-in that module's compilation, the SWORD Project is GPL-licensed, and CrossWire's own module notes
-that "the rights to the base text are held by the Crown of England" — the same split described
-above. So the GPL string is inherited from a real upstream, not noise. **The scripture is not what
-carries the license; the compilation is.**
-
-### What I actually found in the file, which changes the analysis
-
-The task brief stated this database "ships Strongs numbers, morphology, and catchwords." **I checked,
-and it does not.** Verified by direct query of `/Users/chandler/Documents/BibleScroll/Translations/kjv.db`:
-
-```
-sqlite> .schema
--- three tables only: translations, KJV_books, KJV_verses(book_id, chapter, verse, text)
-sqlite> select count(*) from KJV_verses where text like '%<%' or text like '%{%' or text like '%}%';
-0
-sqlite> select text from KJV_verses where id = 1;
-In the beginning God created the heaven and the earth.
-```
-
-**Zero** rows contain Strongs markup, morphology tags, or catchword braces. All 31,102 verses are
-clean prose. The title is inherited metadata; the annotation layer that gave the CrossWire module
-its scholarly value was stripped somewhere upstream of this SQLite conversion.
-
-This matters because the strength of a compilation copyright scales with the creative content in
-the compilation. What remains here is public-domain verse text plus a book/chapter/verse index —
-the least creative, most factual possible arrangement of a text whose divisions were fixed
-centuries ago. A copyright claim over "the 66 books of the KJV in canonical order, numbered" is
-thin. **The declared GPL string, however, remains a declared license on a file you did not author,
-and that is what you have to deal with regardless of how thin the underlying claim is.**
-
-### The GPL / App Store conflict, stated accurately
-
-The conflict is real and well-documented, and it is not primarily about "GPL requires open source."
-It is **GPL v2 section 6**: when you redistribute the Program, recipients automatically receive a
-license to copy, distribute, and modify it, and **you may not impose any further restrictions on
-their exercise of those rights**. The App Store's Terms of Service *do* impose further restrictions
-— device limits, DRM, no redistribution. In 2010–2011 the FSF asserted exactly this against
-GPL-licensed apps on the App Store, and the outcome was that VLC was pulled. This is settled
-history, not speculation.
-
-Two nuances that matter for a data file rather than a program:
-
-- **Mere aggregation.** GPLv2 §2's final paragraph distinguishes a derivative work from "mere
-  aggregation of another work not based on the Program on a volume of a storage medium."
-  A read-only SQLite file that your proprietary code queries has a genuine aggregation argument —
-  it is data your app reads, not code linked into your app. That argument, if it holds, means
-  **your app's source would not have to be GPL'd.** It does *not* rescue you from §6: you would
-  still be redistributing the GPL'd database through a store whose terms restrict what recipients
-  may do with it.
-- **The declaration is unversioned.** The string is literally `GPL` — no version, no `COPYING`
-  file, no named copyright holder, no upstream URL in the file. "GPL" with no version is legally
-  ambiguous (v2? v3? "or later"?), and it is not a license grant you can rely on or reason about
-  precisely. That ambiguity is a reason to stop using this file, not a loophole.
-
-### The three real options
-
-**(a) Build your own database from clean public-domain text.** Source a public-domain KJV text
-(there are many; verify the provenance of whichever you pick), and generate your own SQLite file
-with your own schema — which you want to do anyway, because the brief notes this DB has **no index
-on `(book_id, chapter, verse)`** and every chapter read will table-scan without one. Cost: a
-one-time script plus verse-count verification against 31,102. Benefit: you own the compilation
-outright, the license question disappears, and you fix the missing index in the same pass.
-
-**(b) Comply with the GPL.** Offer the database's source under GPL terms, ship the license text,
-and attribute CrossWire. This is honest and cheap for the *data*. It does **not** resolve the §6 /
-App Store ToS conflict, and a §6 conflict is not something you can fix with an acknowledgements
-screen. Not viable as a standalone answer for an App Store release.
-
-**(c) Use a translation with permissive terms.** And here is the finding that makes this easy: **the
-sibling databases in the same folder are mostly already permissive.** Verified by querying each
-file's `translations` row:
-
-| File | Declared license | Usable in a paid App Store app? |
-|---|---|---|
-| **`BSB.db`** (Berean Standard Bible) | **Creative Commons CC0** | **Yes — best available. CC0 is a public-domain dedication with no conditions at all.** |
-| `ASV.db`, `BBE.db`, `Darby.db`, `Geneva1599.db`, `RNKJV.db`, `Webster.db`, `YLT.db` | Public Domain | Yes |
-| `kjv.db`, `RLT.db` | GPL | No — this section |
-| `AKJV.db`, `LITV.db` | Copyrighted; free **non-commercial** distribution | **No — a paid app is commercial. Worse than the GPL problem.** |
-| `MKJV.db` | Copyrighted; non-commercial distribution | **No** |
-| `NHEB.db` | **Unknown** | No — an unknown license is not a permissive one |
-
-Note `Webster.db` and `RNKJV.db` in particular: both are KJV-derived, both declare Public Domain.
-If the requirement is specifically "the KJV reading experience," a public-domain KJV revision may
-satisfy it with no licensing question at all.
-
-The `AKJV`/`LITV`/`MKJV` row is the one to internalise: **three of these files forbid commercial
-distribution.** Monetization (§4.10) makes this app commercial. Shipping those in a paid app is a
-clearer infringement than the GPL issue, and the draft's plan to sell "alternative translations
-(ASV, BSB, YLT, etc.)" as the Pro tier would have walked straight into it if the list had grown.
-Whatever the launch translation is, **audit every `translations.license` value before any file
-ships**, and gate the Pro translation list on that audit.
-
-### Recommendation
-
-**Do (a), and make BSB from (c) your fallback.**
-
-Ship v1 with a KJV text you built yourself from verified public-domain sources, in your own schema,
-with the `(translation, book_id, chapter, verse)` index the current file lacks. This costs one
-afternoon of scripting, removes the licensing question entirely, fixes a real performance defect,
-and gives you a schema you control as more translations arrive. Keep the CrossWire file as a
-*reference* for verse-count validation — comparing your build against its 31,102 rows is a good
-test — but do not ship it.
-
-If sourcing a clean KJV text turns into a provenance rabbit hole, **ship BSB instead**. CC0 is the
-single cleanest license in the entire folder, it is modern readable English (arguably better for
-reading aloud), and it carries no Crown copyright complication in the UK either. The owner may have
-strong feelings about KJV specifically; if so, option (a) is the answer and it is not hard.
-
-Runner-up rejected: the draft's "download the translation data dynamically post-install." This does
-not solve the legal problem — you are still the distributor, just over HTTPS instead of through
-Apple — and it adds a first-run network dependency to an app whose entire value proposition is
-working offline. It also delays the user's first chapter behind a 5MB download. Reject it on product
-grounds even before the legal ones.
-
-**Standard disclaimer, meant sincerely:** none of this is legal advice. It is an accurate reading of
-public license terms and documented history, assembled so the owner can ask a lawyer a precise
-question instead of a vague one. If revenue depends on the answer, the precise question is worth
-one hour of a lawyer's time.
+The translation picker, active-translation setting, progress namespace, and database service must
+remain translation-agnostic. Adding another translation should not require changes to the Bible
+progress schema or the reading-session lifecycle.
 
 ---
 
@@ -1302,13 +1160,13 @@ one hour of a lawyer's time.
 
 **Decision (updated by owner): The app is entirely free.** No RevenueCat, no paid tiers, and no freemium gating. Instead of paying, users can unlock special themes, fonts, colors, and layout schemes by sharing the app with friends, reinforcing the group commission to share the Bible.
 
-Revised free/paid split, adjusted for §4.9's licensing findings and for the fact that the existing
-app's pronunciation engine is the genuinely expensive asset:
+Revised free/paid split, adjusted for the fact that the existing app's pronunciation engine is
+the genuinely expensive asset:
 
 | Tier | Contents |
 |---|---|
 | **Free** | The full launch translation, all 66 books, unlimited reading, chapter/verse tracking, streaks, the basic progress ring. **Never paywall scripture.** |
-| **Pro** | Additional translations (**only license-audited ones** — see the table in §4.9), the collectible lexicon and biblical names/places, cross-device sync, advanced analytics and the word-mastery surfaces, custom daily goals, and the pronunciation-coaching features inherited from Clarity. |
+| **Pro** | Additional translations, the collectible lexicon and biblical names/places, cross-device sync, advanced analytics and the word-mastery surfaces, custom daily goals, and the pronunciation-coaching features inherited from Clarity. |
 
 Two deliberate choices worth stating:
 
@@ -2164,8 +2022,7 @@ both apps lands on one account.
 
 **Branch:** `phase-6-submission`
 
-1. **Resolve the licensing decision from §4.9 before this phase — it gates what ships.** Build your
-   own KJV database, or switch to BSB.
+1. **Select the launch translation and source artifact before this phase.**
 2. Privacy policy matching §4.12's table exactly, including the Azure processor. In ASC **and**
    in-app.
 3. Nutrition labels per §4.12, including the Sensitive Info decision.
@@ -2186,7 +2043,6 @@ Listed so nothing carried forward by accident. Everything else in the draft was 
 | # | Previous claim | Status |
 |---|---|---|
 | 1 | App Group `group.com.schroedernathan.holyscroll` | **Fabricated.** No such identifier in the repo or any supplied material. Replaced with an explicit `_TBD` placeholder (§4.1, §4.11). |
-| 2 | "Consider stripping the GPL notice" | **Removed.** Not acceptable guidance. Replaced with the actual translation-vs-compilation analysis, the GPLv2 §6 / App Store conflict, and three real options (§4.9). |
 | 3 | SIWA required "since you will use Supabase Auth (which supports multiple providers)" | **Wrong reasoning.** 4.8 is triggered by *offering* third-party login, not by backend capability (§4.2). |
 | 4 | Expo SDK 57 specifics asserted with no verification | **Every claim re-verified** against `docs.expo.dev/versions/v57.0.0/` and `node_modules/`; unverifiable claims now carry `UNVERIFIED:`. |
 | 5 | `git add .` as the standard workflow | **Replaced** with deliberate staging, `git status` first, `.gitignore` coverage, and its limits (§4.14). |
@@ -2198,4 +2054,3 @@ Listed so nothing carried forward by accident. Everything else in the draft was 
 | 11 | `streaks.current_streak INTEGER` synced | **Not mergeable.** A derived value cannot be merged. Replaced with `activity_days`, a set (§4.4). |
 | 12 | One `FOR ALL` RLS policy per table | **Unsafe.** It grants clients UPDATE and DELETE on append-only event logs. Replaced with per-operation policies, `(select auth.uid())` wrapping, and `to authenticated` (§4.5). |
 | 13 | Streak reminder "24 hours later" | **Drifts.** A rolling offset walks the notification into the middle of the night. Replaced with a fixed local time (§4.6). |
-| 14 | Pro tier = "alternative translations (ASV, BSB, YLT, etc.)" | **Partly unsellable.** `AKJV`, `LITV`, `MKJV` declare non-commercial-only terms. Gate the list on a license audit (§4.9). |

@@ -9,8 +9,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { fonts } from '@/constants/fonts';
-import { REDUCE } from '@/constants/motion';
+import { fonts, radius, spacing, type } from '@/constants/theme';
 import { formatClock } from '@/lib/metrics';
 
 const BAR_COUNT = 26;
@@ -18,6 +17,11 @@ const HALF = BAR_COUNT / 2;
 const SAMPLE_MS = 90;
 const MIN_HEIGHT = 7;
 const MAX_HEIGHT = 30;
+const BAR_WIDTH = 3.5;
+
+/** Holds the timer's width across every clock value so the bars either side of
+ * it don't shift as the digits change. */
+const TIMER_MIN_WIDTH = 56;
 
 const Bar = memo(function Bar({
   samples,
@@ -31,7 +35,6 @@ const Bar = memo(function Bar({
   const style = useAnimatedStyle(() => ({
     height: withTiming(MIN_HEIGHT + samples.value[index] * (MAX_HEIGHT - MIN_HEIGHT), {
       duration: SAMPLE_MS,
-      reduceMotion: REDUCE,
     }),
   }));
   return <Animated.View style={[styles.bar, { backgroundColor: color }, style]} />;
@@ -100,15 +103,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-evenly',
   },
   bar: {
-    width: 3.5,
-    borderRadius: 2,
+    width: BAR_WIDTH,
+    borderRadius: radius.xs,
   },
   timer: {
-    fontSize: 22,
-    fontFamily: fonts.semibold,
+    ...type.title,
+    ...fonts.semibold,
     fontVariant: ['tabular-nums'],
-    marginHorizontal: 14,
-    minWidth: 56,
+    marginHorizontal: spacing.lg,
+    minWidth: TIMER_MIN_WIDTH,
     textAlign: 'center',
   },
 });

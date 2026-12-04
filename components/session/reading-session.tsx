@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackHandler, StyleSheet, useColorScheme, View } from 'react-native';
+
+import { usePaneLayout } from '@/hooks/use-pane-layout';
 import type { ReactNode } from 'react';
 
 import { SessionTopBar } from '@/components/session/session-top-bar';
@@ -32,6 +33,7 @@ export type SessionHandlers = {
   onStop: () => void;
   onErrorDismiss: () => void;
   onContinue: () => void;
+  docked?: boolean;
 };
 
 export type WriteResult = ReturnType<typeof recordSession>;
@@ -50,6 +52,8 @@ export type ReadingSessionProps = {
   wordAccents?: ReadonlyMap<number, WordAccent>;
   /** The word that just earned something; it ignites once. */
   flareIndex?: number | null;
+  /** Optional companion panel rendered above the docked controls in wide two-pane mode. */
+  renderRightCompanion?: (s: PracticeSession) => ReactNode;
 };
 
 export function ReadingSession({
@@ -63,12 +67,12 @@ export function ReadingSession({
   onContinue,
   wordAccents,
   flareIndex,
+  renderRightCompanion,
 }: ReadingSessionProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = sessionColors[scheme];
   const screenPalette = palette[scheme];
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { insets, windowHeight } = usePaneLayout();
   const { setResult, retryToken } = useSessionContext();
   const { teleprompterSizeIndex: defaultSizeIndex } = useAppSettings();
 
@@ -111,6 +115,8 @@ export function ReadingSession({
 
   const checkpoint = useSessionCheckpoint({
     status: session.status,
+    error: session.error,
+    retryToken,
     elapsedMs: session.elapsedMs,
     spokenWords: session.currentWordIndex,
     fillerCount: session.fillerCount,
@@ -124,22 +130,23 @@ export function ReadingSession({
     navigatedRef.current = false;
     terminalRef.current = false;
     sessionRef.current.restart();
-    checkpoint.begin();
-  }, [checkpoint, retryToken]);
+    // The checkpoint hook re-arms itself from `retryToken`.
+  }, [retryToken]);
 
   const finishSession = useCallback(
     async (endedReason: SessionEndedReason = 'stopped') => {
       if (navigatedRef.current) return;
       navigatedRef.current = true;
       terminalRef.current = true;
+      const attempt = checkpoint.attempt;
       try {
         const rawResult = await sessionRef.current.stop();
         const result = meta.mode === 'scripture' ? { ...rawResult, mode: 'scripture' as const } : rawResult;
-        const written = recordSession(result, { ...meta, endedReason });
+        const written = recordSession(result, { ...meta, attempt, endedReason });
         // A failed durable write must leave the checkpoint available for crash
         // recovery. Silence is a deliberate discard and can be cleared safely.
         if (written.ok || (written.ok === false && written.reason === 'no-speech')) checkpoint.end();
-        setResult(result, written.ok ? written.record.id : null);
+        setResult({ ...result, telemetryAttemptId: attempt.id }, written.ok ? written.record.id : null);
         onFinished?.(result, endedReason, written);
         if (navigateToResults) router.push('/session/results');
       } catch {
@@ -173,10 +180,11 @@ export function ReadingSession({
     terminalRef.current = true;
     if (shouldPersist) {
       const endedReason: SessionEndedReason = s.status === 'error' ? 'error' : 'abandoned';
+      const attempt = checkpoint.attempt;
       void s
         .stop()
         .then((result) => {
-          const written = recordSession(result, { ...meta, endedReason });
+          const written = recordSession(result, { ...meta, attempt, endedReason });
           if (written.ok || (written.ok === false && written.reason === 'no-speech')) checkpoint.end();
         })
         .catch(() => {});
@@ -214,9 +222,10 @@ export function ReadingSession({
     }
     navigatedRef.current = true;
     terminalRef.current = true;
+    const attempt = checkpoint.attempt;
     void s
       .stop()
-      .then((result) => recordSession(result, { ...meta, endedReason: 'abandoned' }))
+      .then((result) => recordSession(result, { ...meta, attempt, endedReason: 'abandoned' }))
       .catch(() => {})
       .finally(() => {
         navigatedRef.current = false;
@@ -276,5 +285,21 @@ export function ReadingSession({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  wideReaderWrap: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  wideReaderColumn: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+  },
+  wideControlsAnchor: {
+    position: 'absolute',
+  },
+  tabletopControls: {
+    flex: 1,
+    justifyContent: 'center',
   },
 });

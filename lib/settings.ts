@@ -21,7 +21,12 @@
 
 import { META_KEY } from './history-schema';
 import type { KvBackend } from './history-store';
-import { TRANSLATIONS, type TranslationCode } from './bible/canon';
+import type { TranslationCode } from './bible/canon';
+import {
+  isKnownTranslationCode,
+  setInstalledTranslations,
+  type InstalledTranslationMeta,
+} from './bible/catalog';
 import type { DailyGoal } from './stats';
 
 /** Which unit the daily goal counts. A Bible reader thinks in chapters; a
@@ -121,11 +126,66 @@ function readUnit(kv: KvBackend): GoalUnit {
 
 function readTranslation(kv: KvBackend): TranslationCode {
   const raw = kv.getString(META_KEY.bibleTranslation);
-  // Guard on the canon rather than the literal union: a code from a build that
-  // shipped one more translation must fall back, not be trusted into a query.
-  return raw != null && Object.prototype.hasOwnProperty.call(TRANSLATIONS, raw)
+  // Guard on the known-code set (bundled ∪ installed) rather than a literal
+  // union: a code this build doesn't recognize — bundled or downloaded —
+  // must fall back, not be trusted into a query.
+  return raw != null && isKnownTranslationCode(raw)
     ? (raw as TranslationCode)
     : DEFAULT_SETTINGS.translation;
+}
+
+/** Reads the downloaded-translation catalog and mirrors it into
+ * `lib/bible/catalog.ts`'s in-memory cache, so `isKnownTranslationCode` and
+ * `getInstalledTranslation` (used by services/bible-db.ts) reflect disk state
+ * as soon as settings are read. A malformed blob parses as empty rather than
+ * throwing — parsing here is total, same as every other stored payload. */
+export function readInstalledTranslations(kv: KvBackend): InstalledTranslationMeta[] {
+  const raw = kv.getString(META_KEY.installedTranslations);
+  if (raw == null) {
+    setInstalledTranslations([]);
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    const list: InstalledTranslationMeta[] = Array.isArray(parsed)
+      ? parsed.filter(
+          (t): t is InstalledTranslationMeta =>
+            t != null
+            && typeof t.code === 'string'
+            && typeof t.title === 'string'
+            && (t.year === null || typeof t.year === 'string')
+            && typeof t.language === 'string'
+            && typeof t.languageName === 'string'
+            && typeof t.rtl === 'boolean'
+            && typeof t.downloadedAt === 'number'
+            && typeof t.bytes === 'number',
+        )
+      : [];
+    setInstalledTranslations(list);
+    return list;
+  } catch {
+    setInstalledTranslations([]);
+    return [];
+  }
+}
+
+/** Write-then-verify, same discipline as every other persisted field. Updates
+ * the in-memory catalog mirror only after the write is confirmed on disk. */
+export function writeInstalledTranslations(
+  kv: KvBackend,
+  list: InstalledTranslationMeta[],
+): boolean {
+  const key = META_KEY.installedTranslations;
+  const value = JSON.stringify(list);
+  try {
+    kv.set(key, value);
+    if (kv.getString(key) !== value) throw new Error('verify mismatch');
+    setInstalledTranslations(list);
+    return true;
+  } catch {
+    setInstalledTranslations(readInstalledTranslations(kv));
+    return false;
+  }
 }
 
 function readSizeIndex(kv: KvBackend): number {
@@ -137,6 +197,9 @@ function readSizeIndex(kv: KvBackend): number {
 }
 
 function readSettings(kv: KvBackend): AppSettings {
+  // Populate the catalog mirror before anything below depends on it —
+  // readTranslation() validates against it.
+  readInstalledTranslations(kv);
   return {
     goalUnit: readUnit(kv),
     dailyGoalMinutes: clampGoal(
@@ -164,7 +227,7 @@ function normalize(patch: Partial<AppSettings>, current: AppSettings): AppSettin
   if (patch.goalUnit === 'minutes' || patch.goalUnit === 'chapters') next.goalUnit = patch.goalUnit;
   if (patch.dailyGoalMinutes != null) next.dailyGoalMinutes = clampGoal('minutes', patch.dailyGoalMinutes);
   if (patch.dailyGoalChapters != null) next.dailyGoalChapters = clampGoal('chapters', patch.dailyGoalChapters);
-  if (patch.translation != null && Object.prototype.hasOwnProperty.call(TRANSLATIONS, patch.translation)) {
+  if (patch.translation != null && isKnownTranslationCode(patch.translation)) {
     next.translation = patch.translation;
   }
   if (

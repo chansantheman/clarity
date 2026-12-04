@@ -1,14 +1,12 @@
+import { Play } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
-import { Play } from 'lucide-react-native';
 import { memo } from 'react';
 import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -22,33 +20,39 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { PressableScale } from '@/components/pressable-scale';
-import { fonts } from '@/constants/fonts';
+import { ThemedText } from '@/components/ui';
+import { colors as themeColors, radius, spacing } from '@/constants/theme';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
+import { useTheme } from '@/hooks/use-theme';
 
 /** Opal-style layout: 2 full cards centered with a 15% peek of the next card
  * on each side, so the row reads as horizontally scrollable at a glance. */
 const ITEMS_CENTERED = 2;
 const PEEK_RATIO = 0.15;
 const VISIBLE_RATIO = ITEMS_CENTERED + PEEK_RATIO * 2;
+/** Cap card width on wide displays (iPhone Duo inner screen, iPad) so cards
+ * keep phone-like proportions and show more cards across the row. */
+const MAX_CARD_WIDTH = 220;
 /** Outer padding (not margin/gap) on each item keeps the visual gap stable
  * while the card scales down inside its layout box. */
-const ITEM_GAP = 6;
-const CARD_RADIUS = 36;
+const ITEM_GAP = spacing.sm;
+const CARD_RADIUS = radius.xl;
+/** The "Start" pill on a card. Visual only — the whole card is pressable. */
+const BUTTON_HEIGHT = 40;
 /** Width / height of the card's layout box, matched to the design mock. */
 const CARD_ASPECT = 0.88;
 
-const THEME = {
-  light: {
-    // Light backgrounds shine through glass more, so the tint is stronger.
-    glassTint: 'rgba(14,14,22,0.60)',
-    solidFallback: 'rgba(20,20,28,0.98)',
-    buttonFill: 'rgba(255,255,255,0.22)',
-  },
-  dark: {
-    glassTint: 'rgba(10,10,16,0.45)',
-    solidFallback: 'rgba(18,18,24,0.98)',
-    buttonFill: 'rgba(255,255,255,0.22)',
-  },
+/**
+ * A passage card is the app's one INVERTED surface: dark in both schemes, so its
+ * artwork reads and its white text keeps contrast. That's why the tint doesn't
+ * come from `colors.glassTint` — this is the opposite direction — and why the
+ * two entries aren't a light/dark pair of the same thing but two strengths of
+ * the same dark tint. Text and controls on it use the `onArtwork*` tokens.
+ */
+const CARD_TINT = {
+  // Light backgrounds shine through glass more, so the tint is stronger.
+  light: { glass: 'rgba(14,14,22,0.60)', solid: 'rgba(20,20,28,0.98)' },
+  dark: { glass: 'rgba(10,10,16,0.45)', solid: 'rgba(18,18,24,0.98)' },
 } as const;
 
 export type PassageItem = {
@@ -77,10 +81,21 @@ export function PassageCarousel({
   horizontalPadding = 20,
 }: PassageCarouselProps) {
   const { width: screenWidth } = useWindowDimensions();
-  const itemWidth = (screenWidth - horizontalPadding * 2) / VISIBLE_RATIO;
-  // Inset by the item gap so the first card's VISUAL edge (inside its 6pt
-  // gap padding) lines up with the consuming screen's content column.
-  const edgePadding = horizontalPadding - ITEM_GAP;
+  const insets = useScreenInsets();
+  const safeWidth = Math.max(screenWidth - insets.left - insets.right, 240);
+  const itemWidth = Math.min((safeWidth - horizontalPadding * 2) / VISIBLE_RATIO, MAX_CARD_WIDTH);
+  // Inset by the item gap so the first/last cards' VISUAL edges (inside their
+  // gap padding) line up with the consuming screen's safe content column while
+  // scrolling cards overflow smoothly under both safe areas (and Duo's rail).
+  const leftBleed = insets.left + horizontalPadding;
+  const rightBleed = insets.right + horizontalPadding;
+  const leftEdgePadding = leftBleed - ITEM_GAP;
+  const rightEdgePadding = rightBleed - ITEM_GAP;
+  const viewportCenter = insets.left + safeWidth / 2;
+  // On wide displays (iPhone Duo inner screen), keep every card inside the safe
+  // viewport sharp and full-scale, only blurring/shrinking cards as they enter
+  // the safe-area overflow margins and pass beneath the vertical rail.
+  const sharpRadius = Math.max(itemWidth, safeWidth / 2 - itemWidth * 0.5);
 
   // Single source of truth for every card's scale/blur interpolation.
   const scrollX = useSharedValue(0);
@@ -99,8 +114,8 @@ export function PassageCarousel({
       // overflow:visible — a ScrollView clips to its bounds by default, and
       // the cards' glass shadows (plus the interactive press response) extend
       // past the 6pt item gap. Same fix as the drills row on Practice.
-      style={{ marginHorizontal: -horizontalPadding, overflow: 'visible' }}
-      contentContainerStyle={{ paddingHorizontal: edgePadding }}>
+      style={{ marginLeft: -leftBleed, marginRight: -rightBleed, overflow: 'visible' }}
+      contentContainerStyle={{ paddingLeft: leftEdgePadding, paddingRight: rightEdgePadding }}>
       {items.map((item, index) => (
         <PassageCard
           key={item.id}
@@ -108,8 +123,9 @@ export function PassageCarousel({
           index={index}
           scrollX={scrollX}
           itemWidth={itemWidth}
-          screenWidth={screenWidth}
-          edgePadding={edgePadding}
+          viewportCenter={viewportCenter}
+          sharpRadius={sharpRadius}
+          leftEdgePadding={leftEdgePadding}
           onStart={onStart}
         />
       ))}
@@ -122,8 +138,9 @@ type PassageCardProps = {
   index: number;
   scrollX: SharedValue<number>;
   itemWidth: number;
-  screenWidth: number;
-  edgePadding: number;
+  viewportCenter: number;
+  sharpRadius: number;
+  leftEdgePadding: number;
   onStart: (item: PassageItem) => void;
 };
 
@@ -132,23 +149,23 @@ const PassageCard = memo(function PassageCard({
   index,
   scrollX,
   itemWidth,
-  screenWidth,
-  edgePadding,
+  viewportCenter,
+  sharpRadius,
+  leftEdgePadding,
   onStart,
 }: PassageCardProps) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const theme = THEME[scheme];
+  const { scheme } = useTheme();
+  const tint = CARD_TINT[scheme];
   const hasGlass = isLiquidGlassAvailable();
 
-  // Cards at the visual center stay full size and sharp; they shrink to 0.88
-  // and (on iOS) blur up to 15 as they move a card-and-a-half away from it.
+  // Cards inside the safe viewport stay full size and sharp; they shrink to
+  // 0.88 and (on iOS) blur up to 15 as they exit into safe-area overflow.
   const rCardStyle = useAnimatedStyle(() => {
-    const screenCenter = (screenWidth - edgePadding * 2) / 2;
-    const itemCenter = index * itemWidth - scrollX.get() + itemWidth / 2;
-    const distance = Math.abs(itemCenter - screenCenter);
+    const itemCenter = leftEdgePadding + index * itemWidth - scrollX.get() + itemWidth / 2;
+    const distance = Math.abs(itemCenter - viewportCenter);
     const scale = interpolate(
       distance,
-      [0, itemWidth, itemWidth * 1.5],
+      [0, sharpRadius, sharpRadius + itemWidth * 0.5],
       [1, 1, 0.88],
       Extrapolation.CLAMP,
     );
@@ -156,13 +173,12 @@ const PassageCard = memo(function PassageCard({
   });
 
   const rBlurProps = useAnimatedProps(() => {
-    const screenCenter = (screenWidth - edgePadding * 2) / 2;
-    const itemCenter = index * itemWidth - scrollX.get() + itemWidth / 2;
-    const distance = Math.abs(itemCenter - screenCenter);
+    const itemCenter = leftEdgePadding + index * itemWidth - scrollX.get() + itemWidth / 2;
+    const distance = Math.abs(itemCenter - viewportCenter);
     return {
       intensity: interpolate(
         distance,
-        [0, itemWidth, itemWidth * 1.5],
+        [0, sharpRadius, sharpRadius + itemWidth * 0.5],
         [0, 0, 15],
         Extrapolation.CLAMP,
       ),
@@ -176,8 +192,10 @@ const PassageCard = memo(function PassageCard({
 
   const buttonContent = (
     <>
-      <Play size={15} color="#FFFFFF" fill="#FFFFFF" />
-      <Text style={styles.buttonLabel}>Start</Text>
+      <Play size={15} color={themeColors.light.onArtwork} fill={themeColors.light.onArtwork} />
+      <ThemedText variant="subhead" style={styles.buttonLabel}>
+        Start
+      </ThemedText>
     </>
   );
 
@@ -230,15 +248,17 @@ const PassageCard = memo(function PassageCard({
         />
       </View>
       <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={2}>
+        <ThemedText variant="headline" weight="bold" style={styles.title} numberOfLines={2}>
           {item.title}
-        </Text>
-        <Text style={styles.duration}>{item.duration}</Text>
+        </ThemedText>
+        <ThemedText variant="footnote" style={styles.duration}>
+          {item.duration}
+        </ThemedText>
         {/* Purely visual affordance — the WHOLE card is the pressable. The
             pill lives INSIDE the card's glass so it expands with the
             interactive response; it can't be its own GlassView because
             nested glass doesn't render on iOS 26. */}
-        <View style={[styles.button, { backgroundColor: theme.buttonFill }]}>
+        <View style={[styles.button, { backgroundColor: themeColors.light.artworkFill }]}>
           {buttonContent}
         </View>
       </View>
@@ -250,21 +270,21 @@ const PassageCard = memo(function PassageCard({
       {/* The whole card is the button; the native interactive glass supplies
           the press feedback, so no pressed-opacity (dropping opacity can
           also disable the glass effect entirely). */}
-      <PressableScale onPress={handleStart} active={!hasGlass} style={styles.clip}>
+      <Pressable onPress={handleStart} style={styles.clip}>
         {hasGlass ? (
           <GlassView
             glassEffectStyle="regular"
             isInteractive
-            style={[styles.cardFill, styles.cardShape, { backgroundColor: theme.glassTint }]}>
+            style={[styles.cardFill, styles.cardShape, { backgroundColor: tint.glass }]}>
             {cardBody}
           </GlassView>
         ) : (
           <View
-            style={[styles.cardFill, styles.cardShape, { backgroundColor: theme.solidFallback }]}>
+            style={[styles.cardFill, styles.cardShape, { backgroundColor: tint.solid }]}>
             {cardBody}
           </View>
         )}
-      </PressableScale>
+      </Pressable>
 
       {/* Off-center depth blur, iOS only (parity with the reference app). */}
       {Platform.OS === 'ios' && (
@@ -309,35 +329,27 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: 14,
+    padding: spacing.lg,
     justifyContent: 'flex-end',
   },
   title: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.3,
-    color: '#FFFFFF',
+    color: themeColors.light.onArtwork,
   },
   duration: {
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    color: 'rgba(255,255,255,0.75)',
-    marginTop: 2,
-    marginBottom: 10,
+    color: themeColors.light.onArtworkMuted,
+    marginTop: spacing.xxs,
+    marginBottom: spacing.md,
   },
   button: {
-    height: 40,
-    borderRadius: 20,
-    borderCurve: 'continuous',
+    height: BUTTON_HEIGHT,
+    borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: spacing.sm,
   },
   buttonLabel: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    color: '#FFFFFF',
+    color: themeColors.light.onArtwork,
   },
   blurClip: {
     position: 'absolute',

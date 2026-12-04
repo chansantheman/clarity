@@ -55,7 +55,7 @@ export function VerseReference({ code, book, chapter, verse, verseCount }: Verse
             value={verse}
             color={colors.accent}
             fontSize={20}
-            fontFamily={fonts.semibold}
+            font={fonts.semibold}
             weight="semibold"
             duration={0.35}
           />
@@ -69,7 +69,7 @@ export function VerseReference({ code, book, chapter, verse, verseCount }: Verse
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: 1 },
   refBox: { height: 25, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
-  staticRef: { fontSize: 20, fontFamily: fonts.semibold, height: 25, lineHeight: 25 },
+  staticRef: { fontSize: 20, ...fonts.semibold, height: 25, lineHeight: 25 },
   numberBox: { height: 25, minWidth: 20, justifyContent: 'center' },
-  caption: { fontSize: 13, fontFamily: fonts.medium },
+  caption: { fontSize: 13, ...fonts.medium },
 });

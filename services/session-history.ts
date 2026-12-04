@@ -15,10 +15,11 @@ import { File, Paths } from 'expo-file-system';
 import { createHistoryStore } from '@/lib/history-store';
 import { durable, kv } from '@/services/kv';
 import { summarizeWords } from '@/services/ai-coaching';
-import type { SessionEndedReason, SessionMode } from '@/types/history';
+import { beginPracticeAttempt, type PracticeAttempt } from '@/services/observe-events';
+import type { InflightSession, SessionEndedReason, SessionMode } from '@/types/history';
 import type { SessionResult } from '@/types/session';
 
-export type { WriteResult, ImportSummary, StorageStats } from '@/lib/history-store';
+export type { WriteResult, ImportSummary, StorageStats, WordDelta } from '@/lib/history-store';
 
 /** The pre-MMKV store. Never deleted: it stays a free backup, and if MMKV is
  * ever cleared the migration guard clears with it and the import re-runs. */
@@ -40,20 +41,34 @@ const store = createHistoryStore({
 });
 
 export const getRecords = store.getRecords;
+export const getBaseRecords = store.getBaseRecords;
+export const applyAssessment = store.applyAssessment;
 export const subscribe = store.subscribe;
 export const getWordStats = store.getWordStats;
 export const removeRecord = store.removeRecord;
 export const clearHistory = store.clearAll;
+export const clearAccountHistory = store.clearAccountData;
 export const exportHistory = store.exportHistory;
 export const importHistory = store.importHistory;
 export const getQuarantine = store.getQuarantine;
 export const getStorageStats = store.getStats;
 export const getLastError = store.getLastError;
-export const beginSession = store.beginSession;
 export const checkpointSession = store.checkpointSession;
 export const endSession = store.endSession;
+/** Sync-layer seams: verdicts awaiting upload, and the fold for ones that
+ * arrived from another device. */
+export const getWordDeltas = store.getWordDeltas;
+export const removeWordDeltas = store.removeWordDeltas;
+export const applyWordVerdicts = store.applyWordVerdicts;
+
+/** Open the durable checkpoint and create a fresh telemetry attempt together. */
+export function beginSession(session: Omit<InflightSession, 'startedAt' | 'updatedAt'>, previewId?: string) {
+  store.beginSession(session);
+  return beginPracticeAttempt({ ...session, previewId });
+}
 
 export type SessionMeta = {
+  attempt: PracticeAttempt;
   mode: SessionMode;
   /** Defaults to 'stopped' — a deliberate finish. */
   endedReason?: SessionEndedReason;
@@ -74,7 +89,7 @@ export type SessionMeta = {
  */
 export function recordSession(result: SessionResult, meta: SessionMeta) {
   const { wordCounts, challengingWords } = summarizeWords(result.words);
-  return store.recordSession({
+  const written = store.recordSession({
     mode: meta.mode,
     endedReason: meta.endedReason ?? 'stopped',
     passageId: meta.passageId,
@@ -98,6 +113,17 @@ export function recordSession(result: SessionResult, meta: SessionMeta) {
     challengingWords,
     words: result.words,
   });
+
+  // Paired with `practice.started` above. Reported here rather than from the two
+  // session screens because every terminal path — finished, stopped early, and
+  // abandoned by dismissing or restarting — funnels through this one call.
+  meta.attempt.end(result, {
+    endedReason: meta.endedReason ?? 'stopped',
+    persisted: written.ok,
+    persistenceReason: written.ok ? 'saved' : written.reason,
+  });
+
+  return written;
 }
 
 if (__DEV__) {

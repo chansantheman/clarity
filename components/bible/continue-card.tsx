@@ -65,9 +65,9 @@ const styles = StyleSheet.create({
   shape: { borderRadius: 36, borderCurve: 'continuous' },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   copy: { flex: 1 },
-  eyebrow: { fontSize: 13, fontFamily: fonts.medium },
-  title: { fontSize: 26, fontFamily: fonts.bold, letterSpacing: -0.4, marginTop: 2 },
-  caption: { fontSize: 15, fontFamily: fonts.regular, marginTop: 4 },
+  eyebrow: { fontSize: 13, ...fonts.medium },
+  title: { fontSize: 26, ...fonts.bold, letterSpacing: -0.4, marginTop: 2 },
+  caption: { fontSize: 15, ...fonts.regular, marginTop: 4 },
   button: { height: 54, borderRadius: 27, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 16 },
-  buttonLabel: { fontSize: 17, fontFamily: fonts.semibold },
+  buttonLabel: { fontSize: 17, ...fonts.semibold },
 });

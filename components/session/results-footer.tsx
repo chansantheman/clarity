@@ -1,15 +1,17 @@
+import { Check, RotateCw } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Check, RotateCcw } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
-import { PressableScale } from '@/components/pressable-scale';
-import { palette } from '@/constants/colors';
-import { fonts } from '@/constants/fonts';
-import { sessionColors } from '@/constants/session-theme';
+import { ThemedText } from '@/components/ui';
+import { radius, spacing } from '@/constants/theme';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
+import { useTheme } from '@/hooks/use-theme';
 
 const PILL_HEIGHT = 60;
+
+/** Gap between the pills and the safe-area bottom. */
+const ROW_BOTTOM_GAP = spacing.sm;
 
 export type ResultsFooterProps = {
   onRetry: () => void;
@@ -19,23 +21,23 @@ export type ResultsFooterProps = {
 /** Floating Retry (light glass) / Done (dark) pills over a bottom
  * progressive blur so results scroll away beneath them. */
 export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
-  const insets = useSafeAreaInsets();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = sessionColors[scheme];
-  const foreground = palette[scheme].foreground;
+  const insets = useScreenInsets();
+  const { colors, scheme } = useTheme();
   const hasGlass = isLiquidGlassAvailable();
 
   const retryContent = (
     <>
-      <RotateCcw size={20} color={foreground} strokeWidth={1.8} />
-      <Text style={[styles.pillLabel, { color: foreground }]}>Retry</Text>
+      <RotateCw size={20} color={colors.foreground} strokeWidth={1.8} />
+      <ThemedText variant="headline">Retry</ThemedText>
     </>
   );
 
   const doneContent = (
     <>
-      <Check size={20} color={colors.pillDarkText} strokeWidth={2} />
-      <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Done</Text>
+      <Check size={20} color={colors.inverseLabel} strokeWidth={2} />
+      <ThemedText variant="headline" tone="inverse">
+        Done
+      </ThemedText>
     </>
   );
 
@@ -46,32 +48,47 @@ export function ResultsFooter({ onRetry, onDone }: ResultsFooterProps) {
         tint={scheme}
         style={[styles.blur, { top: -CHROME_BLUR_BLEED }]}
       />
-      <View style={[styles.row, { paddingBottom: insets.bottom + 8 }]} pointerEvents="box-none">
-        <PressableScale onPress={onRetry} active={!hasGlass} style={styles.pillWrap}>
+      <View
+        style={[
+          styles.row,
+          {
+            paddingBottom: insets.bottom + ROW_BOTTOM_GAP,
+            paddingLeft: insets.left + spacing.xl,
+            paddingRight: insets.right + spacing.xl,
+          },
+        ]}
+        pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          onPress={onRetry}
+          style={({ pressed }) => [styles.pillWrap, pressed && !hasGlass && styles.pressed]}>
           {hasGlass ? (
             <GlassView glassEffectStyle="regular" isInteractive style={styles.pill}>
               {retryContent}
             </GlassView>
           ) : (
-            <View style={[styles.pill, { backgroundColor: colors.circleButton }]}>
+            <View style={[styles.pill, { backgroundColor: colors.fillStrong }]}>
               {retryContent}
             </View>
           )}
-        </PressableScale>
+        </Pressable>
 
-        <PressableScale onPress={onDone} active={!hasGlass} style={styles.pillWrap}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onDone}
+          style={({ pressed }) => [styles.pillWrap, pressed && !hasGlass && styles.pressed]}>
           {hasGlass ? (
             <GlassView
               glassEffectStyle="regular"
               isInteractive
-              tintColor={colors.pillDark}
+              tintColor={colors.inverseSurface}
               style={styles.pill}>
               {doneContent}
             </GlassView>
           ) : (
-            <View style={[styles.pill, { backgroundColor: colors.pillDark }]}>{doneContent}</View>
+            <View style={[styles.pill, { backgroundColor: colors.inverseSurface }]}>{doneContent}</View>
           )}
-        </PressableScale>
+        </Pressable>
       </View>
     </View>
   );
@@ -93,24 +110,18 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 20,
+    gap: spacing.md,
   },
   pillWrap: {
     flex: 1,
   },
   pill: {
     height: PILL_HEIGHT,
-    borderRadius: PILL_HEIGHT / 2,
-    borderCurve: 'continuous',
+    borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-  },
-  pillLabel: {
-    fontSize: 17,
-    fontFamily: fonts.semibold,
+    gap: spacing.sm,
   },
   pressed: {
     opacity: 0.8,

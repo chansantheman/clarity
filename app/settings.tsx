@@ -1,395 +1,556 @@
-import Constants from 'expo-constants';
+import { ChevronRight, CircleCheck, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { Observe } from 'expo-observe';
 import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
-  ArrowRight,
-  Check,
-  Highlighter,
-  Languages,
-  Medal,
-  Minus,
-  Plus,
-  Target,
-  Type,
-  type LucideIcon,
-} from 'lucide-react-native';
-import {
+  Alert,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
-  useColorScheme,
+  TextInput,
   View,
 } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
-import { PressableScale } from '@/components/pressable-scale';
-import { SegmentedControl } from '@/components/segmented-control';
-import { palette } from '@/constants/colors';
-import { fonts } from '@/constants/fonts';
-import { metricColors } from '@/constants/metrics';
-import { sessionColors, TELEPROMPTER_TEXT_SIZES } from '@/constants/session-theme';
-import { useAppSettings, useSettingsUpdate } from '@/hooks/use-app-settings';
+import { ModalCloseToolbar } from '@/components/modal-close-toolbar';
+import { ThemedText } from '@/components/ui';
+import { ACCENTS, hasPhonemeDetail } from '@/constants/accents';
+import { GOAL_OPTIONS } from '@/constants/goals';
+import { SKILL_GOALS, SKILL_LABELS, SKILL_ORDER } from '@/constants/metrics';
+import { radius, spacing, type } from '@/constants/theme';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
-import { TRANSLATIONS, type TranslationCode } from '@/lib/bible/canon';
-import { GOAL_RANGE, GOAL_UNITS, type GoalUnit } from '@/lib/settings';
+import { useProAccess } from '@/hooks/use-pro-access';
+import { useSetting } from '@/hooks/use-settings';
+import { useTheme } from '@/hooks/use-theme';
+import { BACKEND_ENABLED } from '@/constants/backend';
+import { useAccountSignOut, useAccountUser, useDeleteRemoteBatch } from '@/hooks/use-account';
+import { deleteAccount, signOutAndClear } from '@/services/account';
+import type { SkillKey } from '@/types/history';
 
-const TEXT_SIZE_LABELS = ['Small', 'Medium', 'Large'] as const;
-const TRANSLATION_ORDER: readonly TranslationCode[] = ['KJV', 'BSB'];
+/** Fixed-size box the native toolbar needs around its one child. */
+const TOOLBAR_TITLE_WIDTH = 200;
+const TOOLBAR_TITLE_HEIGHT = 36;
 
-/** Flat card surface, matching `app/passage-editor.tsx`: this app reserves glass
- * for chrome and CTAs, and a settings list is neither. It also sidesteps the
- * nested-glass rule outright — a card full of controls would otherwise need
- * every switch and stepper to avoid becoming a glass child. */
-function Card({ children }: { children: React.ReactNode }) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  return <View style={[styles.card, { backgroundColor: palette[scheme].card }]}>{children}</View>;
+const CHECK_SIZE = 22;
+const PLAN_ICON_TILE = 36;
+const MAX_NAME = 24;
+
+/** Minimum row height, so a one-line row still reads as a tappable list row and
+ * a two-line one grows past it. Not a spacing step: it is a control size, like
+ * the icon tiles elsewhere. */
+const ROW_MIN_HEIGHT = 56;
+
+/** Grouped rows on one card, matching the flat-card convention the passage
+ * editor uses: glass is chrome, solid cards are content. */
+function SettingsCard({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
+  return <View style={[styles.card, { backgroundColor: colors.card }]}>{children}</View>;
 }
 
-function SectionTitle({ children }: { children: string }) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  return (
-    <Text style={[styles.sectionTitle, { color: metricColors[scheme].label }]}>{children}</Text>
-  );
+/** A hairline between rows inside a card, inset past the row's padding. */
+function RowDivider() {
+  const { colors } = useTheme();
+  return <View style={[styles.divider, { backgroundColor: colors.divider }]} />;
 }
 
-type RowProps = {
-  icon?: LucideIcon;
+/** One radio-style row in a single-select list: accent, goal, or priority. */
+function ChoiceListRow({
+  title,
+  caption,
+  selected,
+  onSelect,
+}: {
   title: string;
   caption?: string;
-  /** Rendered at the trailing edge — a value, a check, a switch. */
-  trailing?: React.ReactNode;
-  onPress?: () => void;
-  first?: boolean;
-};
-
-/** One settings row in the `RecordsCard` idiom: 40pt icon tile, 16 semibold
- * title, 13 regular caption, trailing slot. */
-function Row({ icon: Icon, title, caption, trailing, onPress, first }: RowProps) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const theme = metricColors[scheme];
-
-  const body = (
-    <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: theme.divider }]}>
-      {Icon ? (
-        <View style={[styles.iconTile, { backgroundColor: theme.iconTile }]}>
-          <Icon size={20} color={theme.ink} strokeWidth={1.8} />
-        </View>
-      ) : null}
-      <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: theme.ink }]}>{title}</Text>
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onSelect}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={caption ? `${title}, ${caption}` : title}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <View style={styles.rowText}>
+        <ThemedText variant="headline">
+          {title}
+        </ThemedText>
         {caption ? (
-          <Text style={[styles.rowCaption, { color: theme.caption }]}>{caption}</Text>
+          <ThemedText variant="footnote" tone="tertiary">
+            {caption}
+          </ThemedText>
         ) : null}
       </View>
-      {trailing}
-    </View>
-  );
-
-  if (!onPress) return body;
-  return (
-    <PressableScale onPress={onPress} accessibilityRole="button">
-      {body}
-    </PressableScale>
+      {selected ? (
+        <CircleCheck size={CHECK_SIZE} color={colors.accent} fill={colors.accent} />
+      ) : null}
+    </Pressable>
   );
 }
 
-/** −/+ stepper around the goal value. 44pt targets, which is the floor. */
-function Stepper({
-  value,
-  unit,
-  onChange,
-}: {
-  value: number;
-  unit: GoalUnit;
-  onChange: (next: number) => void;
-}) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = palette[scheme];
-  const session = sessionColors[scheme];
-  const theme = metricColors[scheme];
-  const range = GOAL_RANGE[unit];
-
-  const step = (direction: 1 | -1) => {
-    const next = value + direction * range.step;
-    if (next < range.min || next > range.max) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    Haptics.selectionAsync();
-    onChange(next);
-  };
-
+function Eyebrow({ children }: { children: string }) {
   return (
-    <View style={styles.stepper}>
-      <PressableScale
-        onPress={() => step(-1)}
-        accessibilityRole="button"
-        accessibilityLabel={`Decrease goal by ${range.step}`}
-        hitSlop={8}
-        style={[styles.stepButton, { backgroundColor: session.circleButton }]}>
-        <Minus size={22} color={colors.foreground} strokeWidth={1.8} />
-      </PressableScale>
-      <View style={styles.stepValue}>
-        <AnimatedRoundedNumber
-          text={String(value)}
-          value={value}
-          color={colors.foreground}
-          fontSize={38}
-          fontFamily={fonts.bold}
-          weight="bold"
-          duration={0.6}
-        />
-        <Text style={[styles.stepUnit, { color: theme.unit }]}>
-          {unit === 'minutes' ? 'minutes a day' : value === 1 ? 'chapter a day' : 'chapters a day'}
-        </Text>
-      </View>
-      <PressableScale
-        onPress={() => step(1)}
-        accessibilityRole="button"
-        accessibilityLabel={`Increase goal by ${range.step}`}
-        hitSlop={8}
-        style={[styles.stepButton, { backgroundColor: session.circleButton }]}>
-        <Plus size={22} color={colors.foreground} strokeWidth={1.8} />
-      </PressableScale>
-    </View>
+    <ThemedText variant="eyebrow" tone="tertiary" style={styles.eyebrow}>
+      {children}
+    </ThemedText>
+  );
+}
+
+function Blurb({ children }: { children: string }) {
+  return (
+    <ThemedText variant="footnoteProse" tone="secondary" style={styles.sectionBlurb}>
+      {children}
+    </ThemedText>
   );
 }
 
 /**
- * Preferences. Presented as a modal from the avatar capsule in `HeaderActions`,
- * which existed as an interactive glass button with no action before this.
+ * Settings: the account, every onboarding answer (so nothing asked once is
+ * locked in), and the data preference.
  *
- * Everything here changes something observable. There is deliberately no
- * "Keep screen awake" row: `expo-keep-awake` is not a dependency of this
- * project, and a switch that flips nothing is worse than an absent one.
+ * The accent is the consequential one. Azure scores a reading against a
+ * reference accent, and the wrong reference is counted as mispronunciation: the
+ * same British reading measured 80 accuracy against `en-US` and 100 against
+ * `en-GB`. Until this screen existed every user was graded as American.
  */
-export default function SettingsScreen() {
+function SettingsContent() {
   useMarkInteractive();
 
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = palette[scheme];
-  const theme = metricColors[scheme];
-  const session = sessionColors[scheme];
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { user } = useAccountUser();
+  const { signOut } = useAccountSignOut();
+  const pro = useProAccess();
+  const deleteRemoteBatch = useDeleteRemoteBatch();
+  const [displayName, setDisplayName] = useSetting('displayName');
+  const [accentLocale, setAccentLocale] = useSetting('accentLocale');
+  const [goalMinutes, setGoalMinutes] = useSetting('goalMinutes');
+  const [prioritySkill, setPrioritySkill] = useSetting('prioritySkill');
+  const [improveClarity, setImproveClarity] = useSetting('improveClarity');
+  const [nameDraft, setNameDraft] = useState(displayName);
+  const [editingName, setEditingName] = useState(false);
+  const [writeFailed, setWriteFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const settings = useAppSettings();
-  const update = useSettingsUpdate();
+  /**
+   * The draft follows the store whenever the field is not being edited.
+   *
+   * `displayName` is not settled when this screen mounts: the account's copy
+   * arrives from Convex a moment later. Without this the draft stayed at the
+   * mount-time value, and one focus-then-blur wrote that stale value (usually
+   * empty) straight over the synced name and pushed it to every device.
+   */
+  useEffect(() => {
+    if (!editingName) setNameDraft(displayName);
+  }, [displayName, editingName]);
 
-  const unitIndex = GOAL_UNITS.indexOf(settings.goalUnit);
-  const goalValue =
-    settings.goalUnit === 'minutes' ? settings.dailyGoalMinutes : settings.dailyGoalChapters;
+  const commitName = () => {
+    const trimmed = nameDraft.trim();
+    if (trimmed === displayName) {
+      setEditingName(false);
+      return;
+    }
+    const ok = setDisplayName(trimmed);
+    setWriteFailed(!ok);
+    // Editing stays open on a failure: the draft is the only copy of what they
+    // typed, and letting the effect above replace it with the value still
+    // stored would throw the text away under a note saying it was not saved.
+    setEditingName(!ok);
+  };
 
-  const close = () => {
+  const choose = <T,>(current: T, next: T, write: (value: T) => boolean) => {
+    if (next === current) return;
+    Haptics.selectionAsync();
+    setWriteFailed(!write(next));
+  };
+
+  const toggleImprove = (value: boolean) => {
+    Haptics.selectionAsync();
+    setWriteFailed(!setImproveClarity(value));
+  };
+
+  const confirmSignOut = () => {
+    Haptics.selectionAsync();
+    Alert.alert('Sign out of Clarity?', 'Your practice history on this device is removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          try {
+            // No navigation after this: the root guard flips and drops this modal.
+            await signOutAndClear(() => signOut());
+          } catch (error) {
+            Observe.reportError(error);
+            setBusy(false);
+            Alert.alert('Sign out failed', 'Check your connection and try again.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const confirmDelete = () => {
+    Haptics.selectionAsync();
+    Alert.alert(
+      'Delete your account?',
+      'This removes your account and everything Clarity has stored for it. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: async () => {
+            if (!user) return;
+            setBusy(true);
+            try {
+              await deleteAccount(
+                // Runs first, and a failure aborts: once the Clerk user is
+                // gone nothing can delete these rows. The mutation is bounded,
+                // so loop until it reports the tables empty.
+                async () => {
+                  for (;;) {
+                    const { done } = await deleteRemoteBatch({});
+                    if (done) return;
+                  }
+                },
+                () => user.delete(),
+                () => signOut(),
+              );
+            } catch (error) {
+              Observe.reportError(error);
+              setBusy(false);
+              Alert.alert('Could not finish deleting your account', 'Check your connection and try Delete account again. If deletion has started, cloud processing stays disabled until you finish.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const email = user?.primaryEmailAddress?.emailAddress;
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      // Read insets from this modal's own SafeAreaProvider so a centered iPhone
+      // Duo sheet gets zero rail inset while a full-width sheet clears the rail.
+      // Manual top/bottom padding keeps content full-bleed under the transparent
+      // blur header without losing scroll offset on fold/unfold transitions.
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: (Platform.OS === 'ios' ? insets.top : 0) + spacing.xl,
+          paddingBottom: spacing.xxxxl + insets.bottom,
+          paddingLeft: insets.left + spacing.xl,
+          paddingRight: insets.right + spacing.xl,
+        },
+      ]}
+      showsVerticalScrollIndicator={false}>
+        <Eyebrow>ACCOUNT</Eyebrow>
+        <SettingsCard>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <ThemedText variant="footnote" tone="tertiary">
+                Name
+              </ThemedText>
+              <TextInput
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                onFocus={() => setEditingName(true)}
+                onBlur={commitName}
+                onSubmitEditing={commitName}
+                placeholder="Your first name"
+                placeholderTextColor={colors.secondary}
+                autoCapitalize="words"
+                autoComplete="given-name"
+                maxLength={MAX_NAME}
+                returnKeyType="done"
+                style={[styles.nameInput, { color: colors.foreground }]}
+              />
+            </View>
+          </View>
+          {email ? (
+            <>
+              <RowDivider />
+              <View style={styles.row}>
+                <View style={styles.rowText}>
+                  <ThemedText variant="footnote" tone="tertiary">
+                    Signed in as
+                  </ThemedText>
+                  <ThemedText variant="headline" weight="regular">
+                    {email}
+                  </ThemedText>
+                </View>
+              </View>
+            </>
+          ) : null}
+          {BACKEND_ENABLED ? (
+            <>
+          <RowDivider />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={confirmSignOut}
+            style={({ pressed }) => [styles.row, { opacity: pressed || busy ? 0.6 : 1 }]}>
+            <ThemedText variant="headline" weight="regular" style={{ color: colors.danger }}>
+              Sign out
+            </ThemedText>
+          </Pressable>
+          <RowDivider />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={confirmDelete}
+            style={({ pressed }) => [styles.row, { opacity: pressed || busy ? 0.6 : 1 }]}>
+            <ThemedText variant="headline" weight="regular" tone="danger">
+              Delete account
+            </ThemedText>
+          </Pressable>
+            </>
+          ) : null}
+        </SettingsCard>
+
+        <Eyebrow>SCRIPTURE</Eyebrow>
+        <SettingsCard>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/bible-settings');
+            }}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+            <View style={styles.rowText}>
+              <ThemedText variant="headline">Bible reading</ThemedText>
+              <ThemedText variant="footnote" tone="tertiary">
+                Translation, text size, daily chapter goal, and rare-word marks
+              </ThemedText>
+            </View>
+          </Pressable>
+        </SettingsCard>
+
+        <Eyebrow>CLARITY PRO</Eyebrow>
+        <SettingsCard>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push(pro.isPro ? '/manage-subscription' : '/paywall');
+            }}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+            <View style={[styles.planIconTile, { backgroundColor: colors.fill }]}>
+              <Sparkles
+                size={18}
+                color={colors.foreground}
+                strokeWidth={1.8}
+              />
+            </View>
+            <View style={styles.rowText}>
+              <ThemedText variant="headline">
+                {pro.isPro ? 'Clarity Pro' : 'Upgrade to Clarity Pro'}
+              </ThemedText>
+              <ThemedText variant="footnote" tone="tertiary">
+                {pro.isPro
+                  ? 'Active · Manage your subscription'
+                  : pro.isLoading
+                    ? 'Unlimited coaching and sound-level feedback'
+                    : pro.remaining > 0
+                      ? `${pro.remaining} free ${pro.remaining === 1 ? 'preview' : 'previews'} available this month`
+                      : 'Unlimited coaching, sound scores, and trends'}
+              </ThemedText>
+            </View>
+            <ChevronRight
+              size={18}
+              color={colors.tertiary}
+              strokeWidth={1.8}
+            />
+          </Pressable>
+        </SettingsCard>
+
+        <Eyebrow>YOUR ACCENT</Eyebrow>
+        <Blurb>
+          Your reading is scored against this accent. Picking the one you actually speak stops
+          your own vowels being counted as mistakes.
+        </Blurb>
+        <SettingsCard>
+          {ACCENTS.map((accent, index) => (
+            <View key={accent.locale}>
+              {index > 0 ? <RowDivider /> : null}
+              <ChoiceListRow
+                title={accent.label}
+                caption={accent.region}
+                selected={accent.locale === accentLocale}
+                onSelect={() => choose(accentLocale, accent.locale, setAccentLocale)}
+              />
+            </View>
+          ))}
+        </SettingsCard>
+        {/* Measured, not assumed: only en-US returns phoneme symbols. Saying so
+            is the difference between a user making an informed trade and one
+            wondering why the per-sound tips stopped appearing. */}
+        {!hasPhonemeDetail(accentLocale) ? (
+          <ThemedText variant="footnoteProse" tone="tertiary" style={styles.note}>
+            Per-sound feedback, the tips that name a sound like /θ/, is available for American
+            English only. You still get word and syllable scores.
+          </ThemedText>
+        ) : null}
+
+        <Eyebrow>DAILY GOAL</Eyebrow>
+        <Blurb>Your goal ring on Home fills as you reach this each day.</Blurb>
+        <SettingsCard>
+          {GOAL_OPTIONS.map((option, index) => (
+            <View key={option.minutes}>
+              {index > 0 ? <RowDivider /> : null}
+              <ChoiceListRow
+                title={`${option.minutes} minutes`}
+                caption={option.caption}
+                selected={option.minutes === goalMinutes}
+                onSelect={() => choose(goalMinutes, option.minutes, setGoalMinutes)}
+              />
+            </View>
+          ))}
+        </SettingsCard>
+
+        <Eyebrow>WHAT YOU WANT TO WORK ON</Eyebrow>
+        <Blurb>
+          This picks your early suggestions. Once you have a few scored sessions, Clarity follows
+          your measured results instead.
+        </Blurb>
+        <SettingsCard>
+          {SKILL_ORDER.map((key, index) => (
+            <View key={key}>
+              {index > 0 ? <RowDivider /> : null}
+              <ChoiceListRow
+                title={SKILL_LABELS[key]}
+                caption={SKILL_GOALS[key]}
+                selected={prioritySkill === key}
+                onSelect={() => choose<SkillKey | null>(prioritySkill, key, setPrioritySkill)}
+              />
+            </View>
+          ))}
+          <RowDivider />
+          <ChoiceListRow
+            title="Not sure yet"
+            caption="Start with a mix and let Clarity work it out."
+            selected={prioritySkill === null}
+            onSelect={() => choose<SkillKey | null>(prioritySkill, null, setPrioritySkill)}
+          />
+        </SettingsCard>
+
+        <Eyebrow>PRIVACY</Eyebrow>
+        <SettingsCard>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <ThemedText variant="headline" weight="regular">
+                Use my data to improve Clarity
+              </ThemedText>
+            </View>
+            {/* The platform switch, unwrapped. It already carries the design
+                language, and routing it through a themed shell would only make
+                it look less native. */}
+            <Switch value={improveClarity} onValueChange={toggleImprove} />
+          </View>
+        </SettingsCard>
+
+        {writeFailed ? (
+          <ThemedText variant="footnoteProse" tone="tertiary" style={styles.note}>
+            That preference could not be saved. Your device may be out of storage.
+          </ThemedText>
+        ) : null}
+      </ScrollView>
+  );
+}
+
+export default function SettingsScreen() {
+  const handleClose = () => {
     Haptics.selectionAsync();
     router.back();
   };
 
-  const version = Constants.expoConfig?.version ?? 'unknown';
-
   return (
     <>
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <SectionTitle>DAILY GOAL</SectionTitle>
-        <Card>
-          <View style={styles.goalBody}>
-            <SegmentedControl
-              segments={['Minutes', 'Chapters']}
-              selectedIndex={unitIndex === -1 ? 0 : unitIndex}
-              onChange={(index) => {
-                Haptics.selectionAsync();
-                update({ goalUnit: GOAL_UNITS[index] });
-              }}
-            />
-            <Stepper
-              value={goalValue}
-              unit={settings.goalUnit}
-              onChange={(next) =>
-                update(
-                  settings.goalUnit === 'minutes'
-                    ? { dailyGoalMinutes: next }
-                    : { dailyGoalChapters: next },
-                )
-              }
-            />
-            <Text style={[styles.footnote, { color: theme.caption }]}>
-              {settings.goalUnit === 'minutes'
-                ? 'Counts every minute you spend speaking, in any mode.'
-                : 'Counts chapters you read all the way through, out loud.'}
-            </Text>
-          </View>
-        </Card>
-
-        <SectionTitle>READING</SectionTitle>
-        <Card>
-          <Row
-            first
-            icon={Type}
-            title="Text size"
-            caption="What a chapter opens at. The Aa button still changes it mid-session."
-          />
-          <View style={styles.inlineControl}>
-            <SegmentedControl
-              segments={TEXT_SIZE_LABELS.slice(0, TELEPROMPTER_TEXT_SIZES.length)}
-              selectedIndex={settings.teleprompterSizeIndex}
-              onChange={(index) => {
-                Haptics.selectionAsync();
-                update({ teleprompterSizeIndex: index });
-              }}
-            />
-          </View>
-          <Row
-            icon={Highlighter}
-            title="Mark rare words"
-            caption="Ink Rare and Singular finds in the text once you've said them. Off keeps the reading page exactly as it is."
-            trailing={
-              <Switch
-                value={settings.markLexiconWords}
-                onValueChange={(value) => {
-                  Haptics.selectionAsync();
-                  update({ markLexiconWords: value });
-                }}
-                trackColor={{ true: session.accent, false: undefined }}
-              />
-            }
-          />
-          <Row
-            icon={ArrowRight}
-            title="Auto-continue"
-            caption={`Roll into the next chapter ${settings.autoContinue ? 'after 3 seconds' : 'only when you tap'}.`}
-            trailing={
-              <Switch
-                value={settings.autoContinue}
-                onValueChange={(value) => {
-                  Haptics.selectionAsync();
-                  update({ autoContinue: value });
-                }}
-                trackColor={{ true: session.accent, false: undefined }}
-              />
-            }
-          />
-        </Card>
-
-        <SectionTitle>TRANSLATION</SectionTitle>
-        <Card>
-          {TRANSLATION_ORDER.map((code, index) => {
-            const translation = TRANSLATIONS[code];
-            const active = settings.translation === code;
-            return (
-              <Row
-                key={code}
-                first={index === 0}
-                icon={Languages}
-                title={translation.title}
-                caption={`${code} · ${translation.license}`}
-                onPress={() => {
-                  if (active) return;
-                  Haptics.selectionAsync();
-                  update({ translation: code });
-                }}
-                trailing={
-                  active ? <Check size={20} color={theme.positive} strokeWidth={2.5} /> : null
-                }
-              />
-            );
-          })}
-        </Card>
-        {/* Progress is stored per translation (`bc/<CODE>/…`), so switching
-            shows that translation's coverage — nothing is deleted either way. */}
-        <Text style={[styles.footnote, styles.looseFootnote, { color: theme.caption }]}>
-          Each translation keeps its own progress. Switching back brings yours with it.
-        </Text>
-
-        <SectionTitle>BADGES</SectionTitle>
-        <Card>
-          <Row
-            first
-            icon={Medal}
-            title="Preview all badges"
-            caption="Shows every badge as earned in the grid, so you can look at the art. Doesn't touch your real progress or ceremonies."
-            trailing={
-              <Switch
-                value={settings.previewAllBadges}
-                onValueChange={(value) => {
-                  Haptics.selectionAsync();
-                  update({ previewAllBadges: value });
-                }}
-                trackColor={{ true: session.accent, false: undefined }}
-              />
-            }
-          />
-        </Card>
-
-        <SectionTitle>ABOUT</SectionTitle>
-        <Card>
-          <Row first icon={Target} title="Version" trailing={<Value>{version}</Value>} />
-          <Row
-            title="Scripture text"
-            caption="Bundled on device. Nothing you read is sent anywhere."
-          />
-        </Card>
-      </ScrollView>
+      <SafeAreaProvider>
+        <SettingsContent />
+      </SafeAreaProvider>
 
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.View hidesSharedBackground>
           <View style={styles.headerTitleBox}>
-            <Text style={[styles.headerTitle, { color: colors.foreground }]}>Settings</Text>
+            <ThemedText variant="title3" weight="semibold">
+              Settings
+            </ThemedText>
           </View>
         </Stack.Toolbar.View>
       </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button icon="xmark" onPress={close} />
-      </Stack.Toolbar>
+      <ModalCloseToolbar onPress={handleClose} />
     </>
   );
 }
 
-function Value({ children }: { children: string }) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  return <Text style={[styles.value, { color: metricColors[scheme].unit }]}>{children}</Text>;
-}
-
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingBottom: 60, paddingTop: 8 },
-  sectionTitle: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    marginTop: 28,
-    marginBottom: 10,
-    marginLeft: 4,
-  },
-  card: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
-  goalBody: { padding: 16, gap: 16 },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  stepButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
+  // Toolbar views need one child with explicit width/height; centering
+  // vertically inside it keeps the text on the bar's middle line.
+  headerTitleBox: {
+    width: TOOLBAR_TITLE_WIDTH,
+    height: TOOLBAR_TITLE_HEIGHT,
     justifyContent: 'center',
   },
-  stepValue: { alignItems: 'center', gap: 2 },
-  stepUnit: { fontSize: 13, fontFamily: fonts.medium },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
-  iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
+  content: {
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xxxxl,
+  },
+  eyebrow: {
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  sectionBlurb: {
+    marginBottom: spacing.md,
+  },
+  card: {
+    borderRadius: radius.lg,
     borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    minHeight: ROW_MIN_HEIGHT,
+  },
+  rowText: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  planIconTile: {
+    width: PLAN_ICON_TILE,
+    height: PLAN_ICON_TILE,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  rowCopy: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 16, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  rowCaption: { fontSize: 13, fontFamily: fonts.regular },
-  inlineControl: { paddingHorizontal: 16, paddingBottom: 16, marginTop: -4 },
-  value: { fontSize: 15, fontFamily: fonts.medium },
-  footnote: { fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
-  looseFootnote: { marginTop: 10, marginHorizontal: 4 },
-  headerTitleBox: { height: 44, justifyContent: 'center' },
-  headerTitle: { fontSize: 20, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  nameInput: {
+    ...type.headline,
+    paddingVertical: 0,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: spacing.lg,
+  },
+  note: {
+    marginTop: spacing.md,
+  },
 });

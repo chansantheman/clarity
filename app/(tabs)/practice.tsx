@@ -1,8 +1,8 @@
+import { ProPreviewCard } from '@/components/pro-preview-card';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
@@ -10,15 +10,15 @@ import { PassageCarousel } from '@/components/passage-carousel';
 import { DrillCard } from '@/components/practice/drill-card';
 import { FreestyleCard } from '@/components/practice/freestyle-card';
 import { AddPassageRow, PassageRow } from '@/components/practice/passage-row';
-import { SectionHeader } from '@/components/practice/section-header';
 import { IntroReveal } from '@/components/splash';
-import { palette } from '@/constants/colors';
+import { SectionHeader, ThemedText } from '@/components/ui';
 import { DRILLS } from '@/constants/drills';
-import { fonts } from '@/constants/fonts';
 import { PASSAGES } from '@/constants/passages';
+import { spacing } from '@/constants/theme';
 import { randomTopic, TOPICS, type FreestyleTopic } from '@/constants/topics';
 import { useCustomPassages } from '@/hooks/use-custom-passages';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useDerivedStats, useRecommendations } from '@/hooks/use-session-history';
 import {
   FREESTYLE_ID_PREFIX,
@@ -37,6 +37,10 @@ const CATEGORY_TITLES: Partial<Record<PassageCategory, string>> = {
 
 const DEFAULT_RECOMMEND_SUBTITLE = 'Picks that adapt as you practice';
 
+/** Screen edge padding. Held in a constant because the drills row cancels it
+ * with a negative margin so its cards can bleed to the screen edges. */
+const SCREEN_PADDING = spacing.xl;
+
 function openContent(item: { id: string }) {
   if (item.id.startsWith(FREESTYLE_ID_PREFIX)) {
     router.push(`/session/freestyle?topicId=${freestyleTopicIdFrom(item.id)}`);
@@ -49,9 +53,7 @@ export default function PracticeScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
-  const dark = useColorScheme() === 'dark';
-  const colors = dark ? palette.dark : palette.light;
+  const insets = useScreenInsets();
 
   const recommendations = useRecommendations();
   const customPassages = useCustomPassages();
@@ -86,23 +88,28 @@ export default function PracticeScreen() {
     <Animated.ScrollView
       onScroll={onScroll}
       scrollEventThrottle={16}
+      showsVerticalScrollIndicator={false}
       style={{ flex: 1 }}
       contentContainerStyle={{
-        paddingTop: insets.top + 24,
-        paddingHorizontal: 20,
-        paddingBottom: 140,
+        paddingTop: insets.top + spacing.xxl,
+        paddingLeft: insets.left + SCREEN_PADDING,
+        paddingRight: insets.right + SCREEN_PADDING,
+        paddingBottom: insets.tabBarBottomInset,
       }}>
       {/* Same header composition as Home: title left, streak + avatar right
           (glass capsules → transform-only reveal). */}
       <View style={styles.header}>
         <IntroReveal order={0}>
-          <Text style={[styles.screenTitle, { color: colors.foreground }]}>Practice</Text>
+          <ThemedText variant="largeTitle">Practice</ThemedText>
         </IntroReveal>
         <IntroReveal order={0} fade={false}>
           <HeaderActions streak={stats.streak} />
         </IntroReveal>
       </View>
 
+      <IntroReveal order={1} fade={false}>
+        <ProPreviewCard style={styles.previewCard} />
+      </IntroReveal>
       {/* Recommended: real-data picks; glass cards → transform-only reveal. */}
       <IntroReveal order={1}>
         <SectionHeader
@@ -122,8 +129,20 @@ export default function PracticeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.drillsRow}
-          contentContainerStyle={styles.drillsContent}>
+          style={[
+            styles.drillsRow,
+            {
+              marginLeft: -(insets.left + SCREEN_PADDING),
+              marginRight: -(insets.right + SCREEN_PADDING),
+            },
+          ]}
+          contentContainerStyle={[
+            styles.drillsContent,
+            {
+              paddingLeft: insets.left + SCREEN_PADDING,
+              paddingRight: insets.right + SCREEN_PADDING,
+            },
+          ]}>
           {DRILLS.map((drill) => (
             <DrillCard key={drill.id} drill={drill} onStart={openContent} />
           ))}
@@ -179,23 +198,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  screenTitle: {
-    fontSize: 34,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.5,
+  previewCard: {
+    marginTop: spacing.xl,
   },
   drillsRow: {
-    marginHorizontal: -20,
-    marginTop: 8,
+    marginTop: spacing.sm,
     // The interactive glass press response grows past the card bounds; the
     // scroll view must not clip it (same finding as PassageCarousel).
     overflow: 'visible',
   },
   drillsContent: {
-    paddingHorizontal: 20,
-    gap: 12,
+    gap: spacing.md,
   },
   sectionBody: {
-    marginTop: 8,
+    marginTop: spacing.sm,
   },
 });

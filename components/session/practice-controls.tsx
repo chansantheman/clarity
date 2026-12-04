@@ -1,26 +1,25 @@
+import { Pause, Play, RotateCw, Square } from 'lucide-react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Pause, Play, RotateCcw, Square } from 'lucide-react-native';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { CHROME_BLUR_BLEED, ProgressiveBlur } from '@/components/glass-tabs';
-import { palette } from '@/constants/colors';
-import { PressableScale } from '@/components/pressable-scale';
-import { fonts } from '@/constants/fonts';
-import { sessionColors } from '@/constants/session-theme';
+import { ThemedText } from '@/components/ui';
+import { radius, spacing } from '@/constants/theme';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
+import { useTheme } from '@/hooks/use-theme';
 import type { PracticeError, PracticeStatus } from '@/types/session';
 
 import { LiveWaveform } from './live-waveform';
 
-const SECONDARY = { light: '#77777E', dark: '#9E9EA6' } as const;
+/** Control-row circle buttons and the pill between them share one height. */
 const CIRCLE = 56;
+
+/** How far the card floats above the safe-area bottom. */
+const CARD_BOTTOM_GAP = spacing.sm;
+
+/** Horizontal inset of the floating card from the screen edges. */
+const CARD_INSET = spacing.md;
 
 export type PracticeControlsProps = {
   status: PracticeStatus;
@@ -46,36 +45,43 @@ export function PracticeControls({
   onStop,
   onErrorDismiss,
 }: PracticeControlsProps) {
-  const insets = useSafeAreaInsets();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = sessionColors[scheme];
-  const foreground = palette[scheme].foreground;
-  const secondary = SECONDARY[scheme];
+  const insets = useScreenInsets();
+  const { colors, scheme } = useTheme();
   const hasGlass = isLiquidGlassAvailable();
+  const leftInset = insets.left + CARD_INSET;
+  const rightInset = insets.right + CARD_INSET;
 
   const processing = status === 'processing';
   const paused = status === 'paused';
 
+  const PauseResumeIcon = paused ? Play : Pause;
   const pillContent = processing ? (
     <>
-      <ActivityIndicator size="small" color={colors.pillDarkText} />
-      <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Scoring…</Text>
+      <ActivityIndicator size="small" color={colors.inverseLabel} />
+      <ThemedText variant="headline" tone="inverse">
+        Scoring…
+      </ThemedText>
     </>
   ) : (
     <>
-      {paused ? (
-        <Play size={20} color={colors.pillDarkText} fill={colors.pillDarkText} />
-      ) : (
-        <Pause size={20} color={colors.pillDarkText} fill={colors.pillDarkText} />
-      )}
-      <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>
+      <PauseResumeIcon size={20} color={colors.inverseLabel} fill={colors.inverseLabel} />
+      <ThemedText variant="headline" tone="inverse">
         {paused ? 'Resume' : 'Pause'}
-      </Text>
+      </ThemedText>
     </>
   );
 
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
+    <View
+      style={[
+        styles.wrap,
+        {
+          left: leftInset,
+          right: rightInset,
+          bottom: insets.bottom + CARD_BOTTOM_GAP,
+        },
+      ]}
+      pointerEvents="box-none">
       <ProgressiveBlur
         direction="bottom"
         tint={scheme}
@@ -83,7 +89,9 @@ export function PracticeControls({
           styles.blur,
           {
             top: -CHROME_BLUR_BLEED,
-            bottom: -(insets.bottom + 8),
+            bottom: -(insets.bottom + CARD_BOTTOM_GAP),
+            left: -leftInset,
+            right: -rightInset,
           },
         ]}
       />
@@ -93,35 +101,45 @@ export function PracticeControls({
         {hasGlass ? (
           <GlassView
             glassEffectStyle="regular"
-            style={[StyleSheet.absoluteFill, styles.cardShape, { backgroundColor: colors.controlCard }]}
+            style={[StyleSheet.absoluteFill, styles.cardShape, { backgroundColor: colors.glassTintStrong }]}
           />
         ) : (
           <View
             style={[
               StyleSheet.absoluteFill,
               styles.cardShape,
-              { backgroundColor: colors.controlCardSolid },
+              { backgroundColor: colors.card },
             ]}
           />
         )}
 
         {status === 'error' ? (
           <View style={styles.errorWrap}>
-            <Text style={[styles.errorTitle, { color: foreground }]}>Something went wrong</Text>
-            <Text style={[styles.errorMessage, { color: secondary }]}>
+            <ThemedText variant="headline">Something went wrong</ThemedText>
+            <ThemedText variant="footnote" tone="secondary" style={styles.errorMessage}>
               {error?.message ?? 'Speech recognition is unavailable right now.'}
-            </Text>
+            </ThemedText>
             <View style={styles.controlsRow}>
-              <PressableScale
+              <Pressable
                 onPress={onErrorDismiss}
-                style={[styles.pill, { backgroundColor: colors.circleButton }]}>
-                <Text style={[styles.pillLabel, { color: foreground }]}>Dismiss</Text>
-              </PressableScale>
-              <PressableScale
+                style={({ pressed }) => [
+                  styles.pill,
+                  { backgroundColor: colors.fillStrong },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText variant="headline">Dismiss</ThemedText>
+              </Pressable>
+              <Pressable
                 onPress={onRestart}
-                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
-                <Text style={[styles.pillLabel, { color: colors.pillDarkText }]}>Try Again</Text>
-              </PressableScale>
+                style={({ pressed }) => [
+                  styles.pill,
+                  { backgroundColor: colors.inverseSurface },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText variant="headline" tone="inverse">
+                  Try Again
+                </ThemedText>
+              </Pressable>
             </View>
           </View>
         ) : (
@@ -129,44 +147,48 @@ export function PracticeControls({
             <LiveWaveform
               meterLevel={meterLevel}
               elapsedMs={elapsedMs}
-              barColor={colors.waveformBar}
-              timerColor={foreground}
+              barColor={colors.bar}
+              timerColor={colors.foreground}
             />
             <View style={styles.controlsRow}>
-              {/* Opacity survives here and ONLY here: it is marking the
-                  DISABLED state while a take is being saved, which is exactly
-                  what opacity means. The press itself is the shared spring. */}
-              <PressableScale
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Restart session"
                 onPress={onRestart}
                 disabled={processing}
-                active={!processing}
-                style={[
+                style={({ pressed }) => [
                   styles.circle,
-                  { backgroundColor: colors.circleButton },
-                  processing && styles.disabled,
+                  { backgroundColor: colors.fillStrong },
+                  (pressed || processing) && styles.pressed,
                 ]}>
-                <RotateCcw size={24} color={foreground} strokeWidth={1.8} />
-              </PressableScale>
+                <RotateCw size={24} color={colors.foreground} strokeWidth={1.8} />
+              </Pressable>
 
-              <PressableScale
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={processing ? 'Scoring' : paused ? 'Resume' : 'Pause'}
                 onPress={onPauseToggle}
                 disabled={processing}
-                active={!processing}
-                style={[styles.pill, { backgroundColor: colors.pillDark }]}>
+                style={({ pressed }) => [
+                  styles.pill,
+                  { backgroundColor: colors.inverseSurface },
+                  pressed && !processing && styles.pressed,
+                ]}>
                 {pillContent}
-              </PressableScale>
+              </Pressable>
 
-              <PressableScale
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Stop session"
                 onPress={onStop}
                 disabled={processing}
-                active={!processing}
-                style={[
+                style={({ pressed }) => [
                   styles.circle,
-                  { backgroundColor: colors.circleButton },
-                  processing && styles.disabled,
+                  { backgroundColor: colors.fillStrong },
+                  (pressed || processing) && styles.pressed,
                 ]}>
-                <Square size={22} color={foreground} fill={foreground} />
-              </PressableScale>
+                <Square size={22} color={colors.foreground} fill={colors.foreground} />
+              </Pressable>
             </View>
           </>
         )}
@@ -178,70 +200,53 @@ export function PracticeControls({
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    left: 12,
-    right: 12,
   },
   blur: {
     position: 'absolute',
-    left: -12,
-    right: -12,
   },
   card: {
-    padding: 16,
-    borderRadius: 40,
+    padding: spacing.lg,
+    borderRadius: radius.xl,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
   cardShape: {
-    borderRadius: 40,
+    borderRadius: radius.xl,
     borderCurve: 'continuous',
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 14,
+    gap: spacing.md,
+    marginTop: spacing.lg,
   },
   circle: {
     width: CIRCLE,
     height: CIRCLE,
-    borderRadius: CIRCLE / 2,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pill: {
     flex: 1,
     height: CIRCLE,
-    borderRadius: CIRCLE / 2,
-    borderCurve: 'continuous',
+    borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
-  pillLabel: {
-    fontSize: 17,
-    fontFamily: fonts.semibold,
-  },
-  /** DISABLED, not pressed. The press response is `PressableScale`'s spring;
-   * opacity is reserved for "you cannot use this right now". */
-  disabled: {
+  pressed: {
     opacity: 0.75,
   },
   errorWrap: {
     alignItems: 'center',
-    paddingTop: 6,
-  },
-  errorTitle: {
-    fontSize: 17,
-    fontFamily: fonts.semibold,
+    paddingTop: spacing.sm,
   },
   errorMessage: {
-    fontSize: 14,
-    fontFamily: fonts.medium,
     textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 4,
-    paddingHorizontal: 8,
+    marginTop: spacing.xs,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
 });

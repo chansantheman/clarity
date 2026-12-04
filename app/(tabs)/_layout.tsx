@@ -1,10 +1,11 @@
+import { AudioLines, BookOpen, ChartColumn, House } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
-import { AudioLines, BookOpen, ChartColumn, Home } from 'lucide-react-native';
-import { useColorScheme } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useIntroRevealStyle } from '@/components/splash';
+import { useTheme } from '@/hooks/use-theme';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
+import { useVerticalBarEdge } from '@/hooks/use-vertical-bar';
 
 import {
   GlassTabBar,
@@ -16,21 +17,24 @@ import {
 } from '@/components/glass-tabs';
 
 const ITEMS: (GlassTabItem & { href: string })[] = [
-  { name: 'index', href: '/', label: 'Home', icon: Home },
+  { name: 'index', href: '/', label: 'Home', icon: House },
   { name: 'practice', href: '/practice', label: 'Practice', icon: AudioLines },
   { name: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn },
   { name: 'bible', href: '/bible', label: 'Bible', icon: BookOpen },
 ];
 
-/** Progressive blur over the status bar: strongest at the device's top edge,
- * fading out exactly at the top of the safe area. */
+/** Progressive blur over the top status bar when the status bar sits at the
+ * top edge. On iPhone Duo poses with a vertical rail the status bar moves into
+ * the rail, so no top blur strip is painted over scrolling content. */
 function StatusBarBlur() {
-  const insets = useSafeAreaInsets();
-  const scheme = useColorScheme();
+  const insets = useBridgedInsets();
+  const { scheme } = useTheme();
+  const railEdge = useVerticalBarEdge();
+  if (railEdge !== 'none' || insets.top <= 0) return null;
   return (
     <ProgressiveBlur
       direction="top"
-      tint={scheme === 'dark' ? 'dark' : 'light'}
+      tint={scheme}
       style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }}
     />
   );

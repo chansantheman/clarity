@@ -1,45 +1,53 @@
+import { usePaywall } from '@/hooks/use-paywall';
+import { isUpgradeError } from '@/services/pro-access';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { BookOpen, TrendingUp } from 'lucide-react-native';
-import { useMemo } from 'react';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChapterHistoryRow } from '@/components/bible/chapter-history-row';
-import { LexiconCard } from '@/components/bible/lexicon-card';
-import { ScriptureProgressCard } from '@/components/bible/scripture-progress-card';
+import { BookOpen, TrendingUp } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+
 import { DailyGoalCard } from '@/components/daily-goal-card';
 import { EmptyStateCard } from '@/components/empty-state-card';
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
 import { HeaderActions } from '@/components/header-actions';
+import { ChapterHistoryRow } from '@/components/bible/chapter-history-row';
+import { LexiconCard } from '@/components/bible/lexicon-card';
+import { ScriptureProgressCard } from '@/components/bible/scripture-progress-card';
 import { PassageCarousel, type PassageItem } from '@/components/passage-carousel';
 import { PressableScale } from '@/components/pressable-scale';
 import { ProgressCard } from '@/components/progress-card';
 import { IntroReveal } from '@/components/splash';
 import { WeeklyProgress } from '@/components/weekly-progress';
+import { SectionHeader, ThemedText } from '@/components/ui';
 import { WordsToMaster } from '@/components/words-to-master';
 import { divisionForBook } from '@/constants/bible-art';
-import { palette } from '@/constants/colors';
-import { fonts } from '@/constants/fonts';
-import { sessionColors } from '@/constants/session-theme';
+import { spacing } from '@/constants/theme';
 import { useAppSettings, useDailyGoal } from '@/hooks/use-app-settings';
 import { useBibleRollup } from '@/hooks/use-bible-progress';
 import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useSessionRecords, useDerivedStats, useWords } from '@/hooks/use-session-history';
 import { useNow } from '@/hooks/use-now';
 import { useSpeakingSummary } from '@/hooks/use-speaking-summary';
+import { formatChapterDuration, formatRelativeRead } from '@/lib/bible-format';
 import { TOTAL_CHAPTERS } from '@/lib/bible/canon';
-import { LEXICON_TOTALS } from '@/lib/lexicon';
 import { formatChapterRef, formatRef, type BibleRef } from '@/lib/bible/ref';
 import { recentChapters, scriptureCompletions, testamentProgress } from '@/lib/bible/rollup';
 import { upNext, type UpNextItem } from '@/lib/bible/up-next';
-import { formatChapterDuration, formatRelativeRead } from '@/lib/bible-format';
+import { LEXICON_TOTALS } from '@/lib/lexicon';
 import { formatGoal } from '@/lib/settings';
 import { recordsBetween, recordsSince, startOfLocalDayOffset, totals, WINDOW_DAYS } from '@/lib/stats';
+import { generateWordPracticePassage } from '@/services/practice-generation';
+import { speakWord } from '@/services/word-pronunciation';
 
 /** Takes `now` from the shared clock so it refreshes on foreground instead of
- * being frozen at whatever hour the screen first mounted. */
+ * being frozen at whatever hour the screen first mounted.
+ *
+ * The time of day is the whole greeting. The account's `displayName` is
+ * deliberately NOT in it: the name is for Settings, not for the header. */
 function greeting(now: number) {
   const hour = new Date(now).getHours();
   if (hour < 5) return 'Good Evening';
@@ -50,8 +58,7 @@ function greeting(now: number) {
 
 /**
  * The carousel's second line. It carries a non-duration string for the
- * `unfinished` pick, which is fine — `PassageItem.duration` is typed `string`
- * and documented as a display string, not a measurement.
+ * `unfinished` pick, which is fine: `PassageItem.duration` is a display string.
  */
 function detailFor(item: UpNextItem): string {
   if (item.kind === 'unfinished' && item.words > 0) {
@@ -77,28 +84,23 @@ export default function HomeScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const dark = scheme === 'dark';
-  const colors = palette[scheme];
-  const accent = sessionColors[scheme].accent;
+  const { requirePro } = usePaywall();
+  const insets = useScreenInsets();
 
   const now = useNow();
   const stats = useDerivedStats();
   const records = useSessionRecords();
-  const goal = useDailyGoal();
-  const { translation } = useAppSettings();
-  const rollup = useBibleRollup(translation);
   // The same rolling-7-day figures Analytics leads with, so the two tabs can
   // never disagree about this week.
   const summary = useSpeakingSummary();
-  const lexicon = useLexiconSummary();
   const percent = Math.round(stats.todayProgress * 100);
+  const goal = useDailyGoal();
+  const { translation } = useAppSettings();
+  const rollup = useBibleRollup(translation);
+  const lexicon = useLexiconSummary();
 
-  // --- Up next ---------------------------------------------------------------
-  // Four chapters chosen from real coverage. The carousel takes `PassageItem`
-  // unchanged; a chapter already fits that shape, so nothing about the
-  // component had to move to point it at scripture instead of PASSAGES.
+  // --- Up next: four chapters chosen from real coverage. A chapter already fits
+  // the carousel's `PassageItem` shape, so the component did not have to change.
   const upNextItems = useMemo(() => upNext(rollup, translation), [rollup, translation]);
   const carousel = useMemo<PassageItem[]>(
     () =>
@@ -111,28 +113,25 @@ export default function HomeScreen() {
     [upNextItems],
   );
   const resume = upNextItems[0];
-
   const startSpeaking = () => {
     if (resume) openChapter(resume.ref, resume.fromVerse);
     else router.push('/bible');
   };
 
-  // --- Recently spoken -------------------------------------------------------
+  // --- Recently spoken and whole-Bible progress.
   const recent = useMemo(() => recentChapters(rollup, 3), [rollup]);
-
-  // --- Whole-Bible progress --------------------------------------------------
   const testaments = useMemo(() => testamentProgress(rollup), [rollup]);
   // Chapters spoken this week against the week before, on the same
-  // calendar-aligned window `speakingSummary` uses — so the two "this week"
-  // badges on this screen describe the same seven days.
+  // calendar-aligned window `speakingSummary` uses, so both "this week" badges
+  // on this screen describe the same seven days.
   const chapterDelta = useMemo(() => {
     const weekStart = startOfLocalDayOffset(now, -(WINDOW_DAYS - 1));
     const priorStart = startOfLocalDayOffset(weekStart, -WINDOW_DAYS);
     const prior = recordsBetween(records, priorStart, weekStart);
     if (prior.length === 0) return null;
     return (
-      scriptureCompletions(recordsSince(records, weekStart), translation)
-      - scriptureCompletions(prior, translation)
+      scriptureCompletions(recordsSince(records, weekStart), translation) -
+      scriptureCompletions(prior, translation)
     );
   }, [now, records, translation]);
 
@@ -154,25 +153,75 @@ export default function HomeScreen() {
   // could not tell a word the user has since mastered from one they still miss.
   const { toMaster } = useWords(5);
 
-  const subtitleColor = dark ? '#9E9EA6' : '#77777E';
+  const [generatingPractice, setGeneratingPractice] = useState(false);
+  const [speakingWord, setSpeakingWord] = useState<string | null>(null);
+
+  const handlePracticeAll = async () => {
+    if (generatingPractice) return;
+    setGeneratingPractice(true);
+    try {
+      const generate = async () => {
+        const passage = await generateWordPracticePassage(toMaster.map((w) => w.word));
+        router.push(`/session/${passage.id}`);
+      };
+      try { await generate(); } catch (cause) {
+        if (isUpgradeError(cause)) await requirePro(generate, 'exercise');
+        else throw cause;
+      }
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Passage not created',
+        error instanceof Error ? error.message : 'Passage generation is unavailable right now.',
+      );
+    } finally {
+      setGeneratingPractice(false);
+    }
+  };
+
+  const handleSpeak = async (word: string) => {
+    if (speakingWord) return;
+    setSpeakingWord(word);
+    try {
+      try { await speakWord(word); } catch (cause) {
+        if (isUpgradeError(cause)) await requirePro(() => speakWord(word), 'pronunciation');
+        else throw cause;
+      }
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Pronunciation unavailable',
+        error instanceof Error ? error.message : 'Pronunciation audio is unavailable right now.',
+      );
+    } finally {
+      setSpeakingWord(null);
+    }
+  };
 
   return (
     <Animated.ScrollView
       onScroll={onScroll}
       scrollEventThrottle={16}
+      showsVerticalScrollIndicator={false}
       style={{ flex: 1 }}
       contentContainerStyle={{
-        paddingTop: insets.top + 24,
-        paddingHorizontal: 20,
-        paddingBottom: 140,
+        paddingTop: insets.top + spacing.xxl,
+        paddingLeft: insets.left + spacing.xl,
+        paddingRight: insets.right + spacing.xl,
+        paddingBottom: insets.tabBarBottomInset,
       }}>
       {/* Intro stagger: chrome (header, slot 0 with the tab bar) first, then
           the content cascades top-to-bottom. Anything holding a GlassView
           animates transform-only (fade: false) — glass breaks under animated
           opacity — and gets its fade-in from the splash overlay instead. */}
       <View style={styles.header}>
-        <IntroReveal order={0}>
-          <Text style={[styles.greeting, { color: colors.foreground }]}>{greeting(now)}</Text>
+        {/* flexShrink: the header row also holds the actions, so the title
+            yields width to them and wraps onto a second line rather than
+            pushing them off screen or truncating to "Good Afternoo…". */}
+        <IntroReveal order={0} style={styles.greeting}>
+          <ThemedText variant="largeTitle" numberOfLines={2}>
+            {greeting(now)}
+          </ThemedText>
         </IntroReveal>
         <IntroReveal order={0} fade={false}>
           <HeaderActions streak={stats.streak} />
@@ -182,18 +231,10 @@ export default function HomeScreen() {
         <WeeklyProgress todayProgress={stats.todayProgress} history={stats.weeklyHistory} />
       </IntroReveal>
       <IntroReveal order={2} fade={false}>
-        <DailyGoalCard
-          percent={percent}
-          goalLabel={formatGoal(goal)}
-          onStartPractice={startSpeaking}
-        />
+        <DailyGoalCard percent={percent} goalLabel={formatGoal(goal)} onStartPractice={startSpeaking} />
       </IntroReveal>
-
       <IntroReveal order={3}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Up next</Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          Where you left off, and what&apos;s next
-        </Text>
+        <SectionHeader title="Up next" subtitle="Where you left off, and what's next" />
       </IntroReveal>
       <IntroReveal order={4} fade={false}>
         <PassageCarousel
@@ -206,10 +247,7 @@ export default function HomeScreen() {
       </IntroReveal>
 
       <IntroReveal order={5}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Recently spoken</Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          The last chapters you read aloud
-        </Text>
+        <SectionHeader title="Recently spoken" subtitle="The last chapters you read aloud" />
       </IntroReveal>
       <IntroReveal order={6} fade={false} style={styles.sectionCard}>
         {recent.length > 0 ? (
@@ -234,7 +272,9 @@ export default function HomeScreen() {
               onPress={() => router.push('/bible')}
               hitSlop={12}
               style={styles.seeAllWrap}>
-              <Text style={[styles.seeAll, { color: accent }]}>See all</Text>
+              <ThemedText variant="subhead" weight="semibold" tone="accent">
+                See all
+              </ThemedText>
             </PressableScale>
           </>
         ) : (
@@ -247,10 +287,10 @@ export default function HomeScreen() {
       </IntroReveal>
 
       <IntroReveal order={7}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Your progress</Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          How much scripture you&apos;ve spoken, and how your speaking stands
-        </Text>
+        <SectionHeader
+          title="Your progress"
+          subtitle="How much scripture you've spoken, and how your speaking stands"
+        />
       </IntroReveal>
       <IntroReveal order={8} fade={false} style={styles.sectionCard}>
         <ScriptureProgressCard
@@ -281,12 +321,14 @@ export default function HomeScreen() {
       </IntroReveal>
 
       <IntroReveal order={10}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>The Lexicon</Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          {lexicon.found > 0
-            ? 'Words you found by saying them out loud'
-            : `${LEXICON_TOTALS.singular.toLocaleString()} of these words appear exactly once in the whole Bible`}
-        </Text>
+        <SectionHeader
+          title="The Lexicon"
+          subtitle={
+            lexicon.found > 0
+              ? 'Words you found by saying them out loud'
+              : `${LEXICON_TOTALS.singular.toLocaleString()} of these words appear exactly once in the whole Bible`
+          }
+        />
       </IntroReveal>
       <IntroReveal order={11} fade={false} style={styles.sectionCard}>
         <LexiconCard
@@ -297,17 +339,19 @@ export default function HomeScreen() {
           onOpen={() => router.push('/lexicon')}
         />
       </IntroReveal>
-
       {toMaster.length > 0 && (
         <>
           <IntroReveal order={12}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Hard to say</Text>
-            <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-              Names and words that keep tripping you
-            </Text>
+            <SectionHeader title="Words to master" subtitle="The ones that trip you up most often" />
           </IntroReveal>
           <IntroReveal order={13} fade={false} style={styles.sectionCard}>
-            <WordsToMaster words={toMaster} onPracticeAll={() => router.push('/practice')} />
+            <WordsToMaster
+              words={toMaster}
+              onPracticeAll={handlePracticeAll}
+              generating={generatingPractice}
+              onSpeak={handleSpeak}
+              speakingWord={speakingWord}
+            />
           </IntroReveal>
         </>
       )}
@@ -320,35 +364,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
   greeting: {
-    fontSize: 34,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.5,
-  },
-  sectionTitle: {
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.3,
-    marginTop: 28,
-  },
-  sectionSubtitle: {
-    fontSize: 15,
-    fontFamily: fonts.regular,
-    marginTop: 4,
-    marginBottom: 4,
+    flexShrink: 1,
   },
   // Breathing room between a section's title/description block and its card.
   sectionCard: {
-    marginTop: 12,
+    marginTop: spacing.md,
   },
   seeAllWrap: {
     alignSelf: 'flex-end',
-    marginTop: 12,
-  },
-  seeAll: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
+    marginTop: spacing.md,
   },
 });

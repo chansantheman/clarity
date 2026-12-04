@@ -1,9 +1,23 @@
-export type TranslationCode = 'KJV' | 'BSB';
+/** Opaque translation identifier. No longer a closed union — downloaded
+ * translations bring their own codes from the PrayerPulse catalog. Validate
+ * with `assertValidTranslationCode` before any code reaches a SQL identifier. */
+export type TranslationCode = string;
 
-export const TRANSLATIONS: Record<TranslationCode, { code: TranslationCode; title: string; license: string; bundled: boolean; remoteUrl?: string }> = {
+export const TRANSLATIONS: Record<TranslationCode, { code: TranslationCode; title: string; license: string; bundled: boolean }> = {
   KJV: { code: 'KJV', title: 'King James Version', license: 'Public Domain / GPL', bundled: true },
   BSB: { code: 'BSB', title: 'Berean Standard Bible', license: 'CC0', bundled: true },
 };
+
+/** Table names are built as `${code}_verses` / `${code}_books` (queries.ts,
+ * bible-db.ts). A downloaded code is untrusted input, so it must pass this
+ * gate before it ever reaches a template-literal SQL identifier. */
+const TRANSLATION_CODE_PATTERN = /^[A-Z0-9]{2,10}$/;
+
+export function assertValidTranslationCode(code: string): asserts code is TranslationCode {
+  if (!TRANSLATION_CODE_PATTERN.test(code)) {
+    throw new Error(`Invalid translation code: ${code}`);
+  }
+}
 
 export type Testament = 'old' | 'new';
 

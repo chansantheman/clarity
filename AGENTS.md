@@ -92,17 +92,81 @@ These are load-bearing. Breaking one is a bug even when the code compiles.
   one definition.
 - **Schema versions bump when a field changes *meaning*, not when one is added.**
 
-# Typography: SF Pro Rounded
+# The design system
 
-All text uses SF Pro Rounded, bundled in `assets/fonts/` and loaded at runtime in `app/_layout.tsx` (Expo Go can't embed fonts at build time; the expo-font config plugin in `app.json` covers dev builds).
-
-Set weights via `fontFamily` with the constants from `constants/fonts.ts` (`fonts.regular` … `fonts.heavy`) — never via `fontWeight`, which makes iOS synthesize or fall back to the system font:
+Every visual value comes from one place: `constants/theme.ts`. Read it before styling anything.
 
 ```tsx
-import { fonts } from '@/constants/fonts';
-
-<Text style={{ fontFamily: fonts.semibold }}>…</Text>
+import { colors, radius, spacing, springs, type } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { GlassSurface, PrimaryButton, SectionHeader, ThemedText } from '@/components/ui';
 ```
+
+Four rules, in the order they get broken:
+
+1. **No hardcoded visual values.** No hex colors, no `fontSize`, no raw spacing or radius numbers outside `constants/`. A value used twice is a token. A genuine one-off (an optical nudge on a glyph) may stay inline **with a comment saying why** — that is the only exemption, and the audit below counts the rest.
+2. **Colors resolve through `useTheme()`**, never `useColorScheme()` plus a local `light/dark` map. That pattern is what gave the app two greens, six card radii, and seven grays.
+3. **Text is `<ThemedText variant=… tone=… />`**. Pick a ramp step and an ink tone; `weight` overrides the step's face. Nothing else names a `fontSize`.
+4. **Frosted cards are `<GlassSurface>`**, not a hand-rolled `isLiquidGlassAvailable()` branch. Exception: a card whose *child* needs its own glass must render `<GlassSurface style={StyleSheet.absoluteFill} />` as an absolute sibling, because nested glass does not render on iOS 26.
+
+Components import tokens; screens import components. A screen using `spacing` to lay out its own children is fine. A screen defining a button color is drift.
+
+## Extracting a component
+
+Promote a view into `components/ui/` only when all three hold: it appears in two or more screens, it has a nameable role, and its API is smaller than its implementation. Until then it stays where it is. Never wrap a platform component that already carries the design language (`Switch`, stack headers, `@expo/ui` views) just to route it through the system.
+
+## Auditing for drift
+
+The whole point is that these stay near zero. Run from the repo root:
+
+```bash
+grep -rEn '#[0-9a-fA-F]{3,8}\b' app components hooks lib --include='*.tsx' --include='*.ts'
+grep -rn 'fontSize: *[0-9]' app components --include='*.tsx'
+grep -rn 'borderRadius: *[0-9]' app components --include='*.tsx'
+grep -rEn '(padding|margin|gap)[A-Za-z]*:\s*-?[0-9]+' app components --include='*.tsx' \
+  | grep -vE ':\s*-?(0|2|4|8|12|16|20|24|32|48)\b'
+grep -rEn 'shadow(Color|Offset|Opacity|Radius)|elevation:' app components --include='*.tsx'
+```
+
+The spacing whitelist is the scale in `constants/spacing.ts` — update both together. Hits should be the handful of commented one-offs; anything else is a value that escaped the theme.
+
+# Two token systems (during the merge)
+
+The upstream design system (`constants/theme.ts`, `useTheme()`, `components/ui/*`) is the standard for
+new code. The Bible surfaces (`components/bible`, `components/badges`, Bible session components,
+`app/bible`, `app/lexicon`, `app/badges`, `app/bible-settings.tsx`) still read the earlier tokens
+(`palette` in `constants/colors.ts`, `metricColors`, `sessionColors`, and the motion vocabulary
+appended to `constants/motion.ts`). Both are valid; migrate a Bible screen to `ThemedText` /
+`useTheme()` when you next touch it, and never mix the two inside one component. The motion
+vocabulary (`timing`, `spring`, `REDUCE`, …) stays the source for Bible motion because it encodes
+`docs/plan/06-design-philosophy.md`.
+
+Fonts: `fonts.<face>` is now an object. Spread it (`...fonts.semibold`); never write
+`fontFamily: fonts.semibold`.
+
+iPhone Duo: the vertical rail comes from upstream's `modules/vertical-bar` and
+`hooks/use-screen-insets.ts`. `hooks/use-pane-layout.ts` is a thin adapter over `useScreenInsets`
+for the Bible screens; there is no DuoFold module.
+
+Rotate/fold/unfold: the window size reaches JS ~115ms before the new safe-area insets (60fps screen
+recording on device), so layout built from raw `useSafeAreaInsets()` renders the old pose and then
+snaps. Read insets through `hooks/use-bridged-insets.ts` (or `useScreenInsets`, which uses it): it
+holds the insets last settled at the exact window size until the live ones change, all four edges
+together, and `use-vertical-bar.ts` derives the rail edge from the same set. Do not read raw insets
+for header, rail, or bottom-chrome layout. A modal with its own `SafeAreaProvider` is the exception.
+Judge rotation smoothness off low-power mode; it adds lag that is not the app's.
+
+# Typography
+
+iOS text uses the system-provided SF Pro Rounded through React Native’s `ui-rounded` family. Keep Apple font files out of the iOS bundle. The web font map loads the marketing WOFF2 assets at runtime. Android uses Google Sans Flex Rounded, linked by the `expo-font` plugin in `app.json` as the XML font family `GoogleSansFlexRounded`. Its nine weights in `assets/fonts/android/` are static instances of Google Sans Flex with the ROND axis pinned to 100. Regenerate them with fontTools `varLib.instancer` if one changes.
+
+A face is a `fonts.<name>` object from `@/constants/theme` (`regular`, `medium`, `semibold`, `bold`, `heavy`). Spread the whole face into a style so native text receives both the family and its weight. Keep the same keys across the platform font maps. The `weight` prop on `ThemedText` selects the face.
+
+```tsx
+<ThemedText variant="footnote" weight="bold" tone="secondary">…</ThemedText>
+```
+
+Use `fonts` directly where `ThemedText` cannot go, such as `TextInput` or `Animated.Text`. On iOS, native stack headers and SVG chart labels use their system defaults because their font resolvers do not support `ui-rounded`.
 
 # Icons: Lucide
 
@@ -175,6 +239,15 @@ sheet, chip, and animation.
   `RecordsCard`, `PlaybackPill`, `AnimatedRoundedNumber`, `AnimatedDashedBorder`,
   `EmptyStateCard`, `ProgressiveBlur`, `PassageRow`, `SectionHeader` already exist and are the
   reason new screens look like old ones.
+
+# Convex backend
+
+Backend code lives in `convex/` and runs on Convex, not in the app.
+
+- **Relative imports only inside `convex/`.** The root tsconfig's `@/*` alias typechecks there and then fails at push, because Convex's bundler does not read the app's paths. `bun run typecheck` runs both programs; the `-p convex` pass is what catches it.
+- Functions use the object form with explicit `args` and `returns` validators, `.withIndex(...)` never `.filter(...)`, and read the caller through `requireUserId` in `convex/lib.ts`. No function takes a `userId` argument.
+- Screens never call `useQuery`/`useMutation` for app data (account deletion in `app/settings.tsx` is the one exception), and `useConvexAuth` / `<Authenticated>` appear only in `components/convex-sync.tsx`. The stores in `services/` stay the synchronous source of truth so the first frame renders offline; Convex feeds them from behind.
+- `CLERK_FRONTEND_API_URL` is a Convex deployment env var, set with `bunx convex env set`, and differs between dev and prod. See `.env.example`.
 
 # Axiom skills
 

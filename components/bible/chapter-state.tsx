@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
   },
 });

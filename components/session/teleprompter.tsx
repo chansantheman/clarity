@@ -25,10 +25,14 @@ import Animated, {
 import type { ReactNode } from 'react';
 
 import { fonts } from '@/constants/fonts';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { EASE, REDUCE } from '@/constants/motion';
 import { sentenceAt, type TokenizedPassage } from '@/lib/passage-text';
 
 const LINE_HEIGHT_FACTOR = 1.32;
+
+/** Reading-text edge padding, wider than the app's screen padding so a full-width line of large text is easy to track. */
+const CONTENT_PADDING = 24;
 /** The active line is auto-scrolled to sit at this fraction of the viewport. */
 const SCROLL_ANCHOR = 0.42;
 
@@ -337,6 +341,8 @@ export type TeleprompterProps = {
   topInset: number;
   /** Content padding below the last paragraph (so it can reach the anchor). */
   bottomInset: number;
+  /** Override trailing padding when embedded in a two-pane left column. */
+  paddingRightOverride?: number;
 };
 
 export const Teleprompter = memo(function Teleprompter({
@@ -349,6 +355,7 @@ export const Teleprompter = memo(function Teleprompter({
   flareIndex = null,
   topInset,
   bottomInset,
+  paddingRightOverride,
 }: TeleprompterProps) {
   const flare = useSharedValue(0);
 
@@ -361,6 +368,7 @@ export const Teleprompter = memo(function Teleprompter({
       withTiming(2, { duration: FLARE_OUT_MS, easing: EASE, reduceMotion: REDUCE }),
     );
   }, [flare, flareIndex]);
+  const insets = useScreenInsets();
   const scrollRef = useRef<ScrollView>(null);
   const viewportRef = useRef(0);
   const paragraphYsRef = useRef<number[]>([]);
@@ -458,7 +466,8 @@ export const Teleprompter = memo(function Teleprompter({
       contentContainerStyle={{
         paddingTop: topInset,
         paddingBottom: bottomInset,
-        paddingHorizontal: 24,
+        paddingLeft: insets.left + 24,
+        paddingRight: paddingRightOverride ?? insets.right + 24,
       }}>
       {tokenized.paragraphs.map((p, i) =>
         i === activeParagraphIndex ? (
@@ -502,7 +511,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   paragraph: {
-    fontFamily: fonts.semibold,
+    ...fonts.semibold,
     letterSpacing: -0.3,
   },
 });

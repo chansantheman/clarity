@@ -20,14 +20,15 @@ export type BookRowProps = {
   book: BookMeta;
   progress: BookRowProgress;
   onPress: (book: BookMeta) => void;
+  selected?: boolean;
 };
 
-export function BookRow({ book, progress, onPress }: BookRowProps) {
+export function BookRow({ book, progress, onPress, selected = false }: BookRowProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const hasGlass = isLiquidGlassAvailable();
   const theme = scheme === 'dark'
-    ? { glass: 'rgba(10,10,12,0.55)', fallback: 'rgba(26,26,30,0.96)', foreground: '#FFFFFF', secondary: '#9E9EA6' }
-    : { glass: 'rgba(255,255,255,0.45)', fallback: 'rgba(244,244,246,0.96)', foreground: '#111114', secondary: '#77777E' };
+    ? { glass: 'rgba(10,10,12,0.55)', fallback: 'rgba(26,26,30,0.96)', foreground: '#FFFFFF', secondary: '#9E9EA6', selectedBorder: 'rgba(255,255,255,0.28)' }
+    : { glass: 'rgba(255,255,255,0.45)', fallback: 'rgba(244,244,246,0.96)', foreground: '#111114', secondary: '#77777E', selectedBorder: 'rgba(17,17,20,0.22)' };
   const artwork = divisionForBook(book.id).artwork;
   const meta = progress.complete > 0
     ? `${progress.complete} of ${book.chapters} chapters · ${formatRelativeRead(progress.lastReadAt)}`
@@ -59,9 +60,25 @@ export function BookRow({ book, progress, onPress }: BookRowProps) {
         onPress(book);
       }}>
       {hasGlass ? (
-        <GlassView glassEffectStyle="regular" isInteractive style={[styles.row, { backgroundColor: theme.glass }]}>{body}</GlassView>
+        <GlassView
+          glassEffectStyle="regular"
+          isInteractive
+          style={[
+            styles.row,
+            { backgroundColor: theme.glass },
+            selected && { borderWidth: 1.5, borderColor: theme.selectedBorder },
+          ]}>
+          {body}
+        </GlassView>
       ) : (
-        <View style={[styles.row, { backgroundColor: theme.fallback }]}>{body}</View>
+        <View
+          style={[
+            styles.row,
+            { backgroundColor: theme.fallback },
+            selected && { borderWidth: 1.5, borderColor: theme.selectedBorder },
+          ]}>
+          {body}
+        </View>
       )}
     </PressableScale>
   );
@@ -71,6 +88,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 26, borderCurve: 'continuous', marginTop: 12 },
   thumb: { width: 56, height: 56, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
   textCol: { flex: 1, gap: 3 },
-  title: { fontSize: 17, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  meta: { fontSize: 13, fontFamily: fonts.regular },
+  title: { fontSize: 17, ...fonts.semibold, letterSpacing: -0.2 },
+  meta: { fontSize: 13, ...fonts.regular },
 });

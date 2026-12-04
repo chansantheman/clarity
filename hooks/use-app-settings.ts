@@ -1,8 +1,15 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
+import {
+  listInstalledTranslations,
+  subscribeInstalledTranslations,
+  type InstalledTranslationMeta,
+} from '@/lib/bible/catalog';
 import { dailyGoal, type AppSettings } from '@/lib/settings';
 import type { DailyGoal } from '@/lib/stats';
 import { appSettings } from '@/services/app-settings';
+
+import { useSettings } from './use-settings';
 
 /** The current preferences. The store caches its snapshot, so this re-renders
  * only when a setting actually changes. */
@@ -25,7 +32,16 @@ export function useSettingsUpdate(): (patch: Partial<AppSettings>) => void {
  * consumer that takes the goal as a dependency. */
 export function useDailyGoal(): DailyGoal {
   const settings = useAppSettings();
-  return useMemo(() => dailyGoal(settings), [settings]);
+  // The minutes target is the onboarding/Settings pick (`goalMinutes`); the
+  // Bible-only unit switch and chapter target live in app settings.
+  const { goalMinutes } = useSettings();
+  return useMemo(
+    () =>
+      settings.goalUnit === 'chapters'
+        ? dailyGoal(settings)
+        : ({ unit: 'minutes', amount: goalMinutes } as const),
+    [settings, goalMinutes],
+  );
 }
 
 /** The translation every Bible surface reads. Kept behind a hook so switching
@@ -33,4 +49,14 @@ export function useDailyGoal(): DailyGoal {
  * together instead of leaving one of them on the old canon. */
 export function useTranslation() {
   return useAppSettings().translation;
+}
+
+/** Downloaded (non-bundled) translations currently installed on-device.
+ * Re-renders whenever one finishes downloading or is deleted. */
+export function useInstalledTranslations(): InstalledTranslationMeta[] {
+  return useSyncExternalStore(
+    subscribeInstalledTranslations,
+    listInstalledTranslations,
+    listInstalledTranslations,
+  );
 }

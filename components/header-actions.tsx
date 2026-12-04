@@ -1,59 +1,106 @@
+import { Crown, Flame, Settings } from 'lucide-react-native';
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { CircleUser, Flame } from 'lucide-react-native';
-import { StyleSheet, Text, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { PressableScale } from '@/components/pressable-scale';
-import { palette } from '@/constants/colors';
-import { fonts } from '@/constants/fonts';
+import { ThemedText } from '@/components/ui';
+import { radius, spacing } from '@/constants/theme';
+import { useSubscription } from '@/hooks/use-subscription';
+import { useTheme } from '@/hooks/use-theme';
 
+/** The streak flame. Not a palette token: it is an illustrative glyph color,
+ * fixed in both schemes, and nothing else in the app uses it. */
 const STREAK_FLAME = '#FF9500';
+const PRO_GOLD = '#FFB000';
 
-/** The screen-header trailing capsules shared by Home, Practice, Analytics and
- * Bible: streak flame + count, and the profile avatar. GlassContainer lets the
- * capsules merge fluidly when they get close.
+function proButtonLabel(isLoading: boolean, isPro: boolean): string {
+  if (isLoading) return 'Checking your subscription';
+  return isPro ? 'Manage Clarity Pro' : 'Get Clarity Pro';
+}
+
+/**
+ * The screen-header trailing capsules shared by Home and Practice: the streak
+ * capsule, and the settings cog. GlassContainer lets the capsules merge fluidly
+ * when they get close.
  *
- * The avatar opens Settings. It was already an `isInteractive` glass capsule
- * with no `onPress` — a button that did nothing on four screens — so wiring it
- * gives Settings a persistent entry point and adds no new chrome. The Pressable
- * wraps the GlassView rather than the reverse: the native press response only
- * fires for touches landing inside the glass view's own subtree. */
-export function HeaderActions({
-  streak,
-  onPressAvatar,
-}: {
-  streak: number;
-  onPressAvatar?: () => void;
-}) {
-  const dark = useColorScheme() === 'dark';
-  const colors = dark ? palette.dark : palette.light;
+ * The streak capsule doubles as the subscription entry point. That pairing is
+ * temporary and deliberate — it keeps plans one tap away now that the trailing
+ * capsule leads to Settings instead — so the accessibility label describes the
+ * subscription destination rather than the streak, which is what a screen-reader
+ * user is about to activate.
+ */
+export function HeaderActions({ streak }: { streak: number }) {
+  const { colors } = useTheme();
+  const { access, isLoading } = useSubscription();
+  /** Android (and iOS < 26) has no liquid glass: `GlassView` renders a bare
+   * transparent view there, which left the streak count and cog floating on
+   * the background. The fallback is the same surface `GlassSurface` uses. */
   const hasGlass = isLiquidGlassAvailable();
+  const fallback = { backgroundColor: colors.glassFallback };
 
-  const openSettings = () => {
-    // "You changed a selection" — opening a preferences sheet, not committing
-    // to an action (`docs/plan/06-design-philosophy.md` §6).
+  /**
+   * The subscription entry point. Subscribers get the Customer Center, where
+   * they can change plan, cancel, or fix a billing problem; everyone else gets
+   * the paywall. Routing on entitlement rather than showing both keeps one tap
+   * between the customer and the thing they came for.
+   *
+   * The button waits for the first entitlement read rather than routing on the
+   * withheld-by-default `isPro`. That read is served from the SDK's cache and
+   * lands a frame or two into a cold start; sending a paying customer to the
+   * paywall during those frames is the one outcome worth waiting to avoid.
+   */
+  const openPlans = () => {
+    if (isLoading) return;
     Haptics.selectionAsync();
-    if (onPressAvatar) onPressAvatar();
-    else router.push('/settings');
+    router.push(access.isPro ? '/manage-subscription' : '/paywall');
   };
 
+  const openSettings = () => {
+    Haptics.selectionAsync();
+    router.push('/settings');
+  };
+
+  const StreakIcon = access.isPro ? Crown : Flame;
+  const streakColor = access.isPro ? PRO_GOLD : STREAK_FLAME;
+  const streakContent = (
+    <>
+      <StreakIcon size={24} color={streakColor} fill={streakColor} />
+      <ThemedText variant="callout" weight="medium">
+        {streak}
+      </ThemedText>
+    </>
+  );
+  const cogContent = <Settings size={24} color={colors.tertiary} fill={colors.tertiary} />;
+
   return (
-    <GlassContainer spacing={8} style={styles.row}>
-      <GlassView isInteractive style={styles.streak}>
-        <Flame size={24} color={STREAK_FLAME} fill={STREAK_FLAME} />
-        <Text style={[styles.streakCount, { color: colors.foreground }]}>{streak}</Text>
-      </GlassView>
-      <PressableScale
-        onPress={openSettings}
-        active={!hasGlass}
+    <GlassContainer spacing={spacing.sm} style={styles.row}>
+      {/* Pressable wraps the glass rather than the reverse: GlassView renders a
+          native material, so the touch target has to sit above it. */}
+      <Pressable
+        onPress={openPlans}
+        disabled={isLoading}
         accessibilityRole="button"
-        accessibilityLabel="Settings"
-        hitSlop={8}>
-        <GlassView isInteractive style={styles.avatar}>
-          <CircleUser size={24} color={dark ? '#8E8E93' : '#98989E'} />
-        </GlassView>
-      </PressableScale>
+        accessibilityState={{ disabled: isLoading }}
+        accessibilityLabel={proButtonLabel(isLoading, access.isPro)}
+        accessibilityHint={`Current streak: ${streak}`}>
+        {hasGlass ? (
+          <GlassView isInteractive style={styles.streak}>
+            {streakContent}
+          </GlassView>
+        ) : (
+          <View style={[styles.streak, fallback]}>{streakContent}</View>
+        )}
+      </Pressable>
+      <Pressable onPress={openSettings} accessibilityRole="button" accessibilityLabel="Settings">
+        {hasGlass ? (
+          <GlassView isInteractive style={styles.cog}>
+            {cogContent}
+          </GlassView>
+        ) : (
+          <View style={[styles.cog, fallback]}>{cogContent}</View>
+        )}
+      </Pressable>
     </GlassContainer>
   );
 }
@@ -62,25 +109,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   streak: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingLeft: 8,
-    paddingRight: 14,
-    paddingVertical: 8,
-    borderRadius: 50,
-    borderCurve: 'continuous',
+    gap: spacing.sm,
+    paddingLeft: spacing.sm,
+    paddingRight: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
   },
-  streakCount: {
-    fontSize: 16,
-    fontFamily: fonts.medium,
-  },
-  avatar: {
-    padding: 8,
-    borderRadius: 50,
+  cog: {
+    padding: spacing.sm,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -8,7 +8,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBridgedInsets } from '@/hooks/use-bridged-insets';
 
 import { AnimatedRoundedNumber } from '@/components/animated-rounded-number';
 import { LexiconChip } from '@/components/bible/lexicon-chip';
@@ -167,7 +167,7 @@ export function ChapterCompleteSheet({
   const colors = palette[scheme];
   const metric = metricColors[scheme];
   const session = sessionColors[scheme];
-  const insets = useSafeAreaInsets();
+  const insets = useBridgedInsets();
 
   const ratio = verseCount > 0 ? Math.min(1, versesRead / verseCount) : 0;
 
@@ -242,7 +242,7 @@ export function ChapterCompleteSheet({
             value={versesRead}
             color={colors.foreground}
             fontSize={34}
-            fontFamily={fonts.heavy}
+            font={fonts.heavy}
             weight="heavy"
             duration={0.6}
           />
@@ -353,10 +353,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     alignItems: 'center',
   },
-  title: { fontSize: 22, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  title: { fontSize: 22, ...fonts.bold, letterSpacing: -0.3 },
   gauge: { marginTop: 4 },
-  gaugeUnit: { fontSize: 12, fontFamily: fonts.semibold, marginTop: -1 },
-  stateWord: { fontSize: 10, fontFamily: fonts.bold, letterSpacing: 1, marginTop: 5 },
+  gaugeUnit: { fontSize: 12, ...fonts.semibold, marginTop: -1 },
+  stateWord: { fontSize: 10, ...fonts.bold, letterSpacing: 1, marginTop: 5 },
   counters: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 12 },
   haul: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 12 },
   /** Tighter than the analytics-screen default so three of them plus a gauge and
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: 12,
   },
-  reviewLabel: { fontSize: 15, fontFamily: fonts.semibold },
+  reviewLabel: { fontSize: 15, ...fonts.semibold },
   footer: { flexDirection: 'row', gap: 12, alignSelf: 'stretch', marginTop: 14 },
   pill: {
     flex: 1,
@@ -382,5 +382,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  pillLabel: { fontSize: 17, fontFamily: fonts.semibold },
+  pillLabel: { fontSize: 17, ...fonts.semibold },
 });

@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  eyebrow: { fontSize: 11, fontFamily: fonts.bold, letterSpacing: 1.6 },
+  eyebrow: { fontSize: 11, ...fonts.bold, letterSpacing: 1.6 },
   stage: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   rays: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 0 },
   sealLayer: { zIndex: 2 },
@@ -498,9 +498,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.92)',
   },
   copy: { alignItems: 'center', gap: 8, paddingHorizontal: 8 },
-  name: { fontSize: 34, fontFamily: fonts.bold, letterSpacing: -0.5, textAlign: 'center' },
-  line: { fontSize: 17, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 23 },
-  criterion: { fontSize: 13, fontFamily: fonts.medium, textAlign: 'center', marginTop: 2 },
+  name: { fontSize: 34, ...fonts.bold, letterSpacing: -0.5, textAlign: 'center' },
+  line: { fontSize: 17, ...fonts.regular, textAlign: 'center', lineHeight: 23 },
+  criterion: { fontSize: 13, ...fonts.medium, textAlign: 'center', marginTop: 2 },
   footer: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
   pill: {
     flex: 1,
@@ -512,5 +512,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  pillLabel: { fontSize: 17, fontFamily: fonts.semibold },
+  pillLabel: { fontSize: 17, ...fonts.semibold },
 });

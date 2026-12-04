@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   markText: {
-    fontFamily: fonts.heavy,
+    ...fonts.heavy,
     letterSpacing: 0.4,
     textAlign: 'center',
   },

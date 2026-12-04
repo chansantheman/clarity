@@ -22,6 +22,7 @@
 import {
   KEY,
   META_KEY,
+  deltaKey,
   makeRecordKey,
   parseExport,
   parseRecord,
@@ -102,6 +103,13 @@ export type RecordSessionInput = {
    * dropped — the record deliberately stays scalar-only. */
   words?: readonly { word: string; status: string }[];
 };
+
+/** One per-word verdict, compacted for storage and upload: `w` word, `s` status. */
+export type WordDelta = { w: string; s: string };
+
+/** Cap on stored verdicts per session. A passage is a few hundred words; this
+ * only guards against a runaway recognizer, well under Convex's document limit. */
+export const MAX_WORD_DELTAS = 2000;
 
 export type WriteResult =
   | { ok: true; record: SessionRecord; durable: boolean }
@@ -222,6 +230,7 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
   // --- hydration -------------------------------------------------------------
 
   function hydrate(): readonly SessionRecord[] {
+    recoverAssessmentWrite();
     if (records) return records;
     const started = now();
     const deferred: (() => void)[] = [];
@@ -581,10 +590,62 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     if (!writeRecord(record)) return { ok: false, reason: 'persist-failed', record };
 
     appendToSnapshot(record);
-    if (input.words) recordWords(input.words, record.completedAt, record.endedReason);
+    if (input.words) {
+      journalWords(record.id, input.words, record.completedAt, record.endedReason);
+      recordWords(input.words, record.completedAt, record.endedReason);
+      writeDeltas(record.id, input.words);
+    }
     lastError = null;
     notify();
     return { ok: true, record, durable };
+  }
+
+  /**
+   * Keep the verdicts beside the record until they have been uploaded. Best
+   * effort: a failed sidecar write costs another device's word mastery for
+   * this one session, never the session itself.
+   */
+  function writeDeltas(recordId: string, words: readonly { word: string; status: string }[]) {
+    if (words.length === 0) return;
+    const deltas: WordDelta[] = words
+      .slice(0, MAX_WORD_DELTAS)
+      .map(({ word, status }) => ({ w: word, s: status }));
+    try {
+      kv.set(deltaKey(recordId), JSON.stringify(deltas));
+    } catch (error) {
+      warn(`[history] could not keep word verdicts for ${recordId}`, error);
+    }
+  }
+
+  function getWordDeltas(recordId: string): WordDelta[] | null {
+    const raw = kv.getString(deltaKey(recordId));
+    if (raw == null) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as WordDelta[]) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function removeWordDeltas(recordId: string) {
+    kv.remove(deltaKey(recordId));
+  }
+
+  /**
+   * Fold verdicts that arrived from another device into the mastery aggregates.
+   * The same fold `recordSession` runs locally, so both directions agree.
+   */
+  function applyWordVerdicts(
+    words: readonly { word: string; status: string }[],
+    at: number,
+    endedReason: SessionEndedReason,
+    recordId?: string,
+  ) {
+    hydrate();
+    if (recordId) journalWords(recordId, words, at, endedReason);
+    recordWords(words, at, endedReason);
+    notify();
   }
 
   /** Used by import and by the dev seeder: an already-formed record. */
@@ -603,6 +664,7 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     hydrate();
     const removed = kv.remove(id);
     if (removed) {
+      kv.remove(deltaKey(id));
       records = (records ?? []).filter((r) => r.id !== id);
       notify();
     }
@@ -615,6 +677,8 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
         key.startsWith(KEY.record) ||
         key.startsWith(KEY.quarantine) ||
         key.startsWith(KEY.word) ||
+        key.startsWith(KEY.delta) ||
+        key.startsWith('assessment/') ||
         key === META_KEY.seq ||
         key === META_KEY.inflight ||
         // Cleared too, so the legacy file is re-imported on the next hydrate.
@@ -630,6 +694,36 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     wordStatsList = null;
     seqCounter = 0;
     legacyCount = 0;
+    recoveredInflight = 0;
+    notify();
+  }
+
+  /**
+   * Sign-out wipe. Removes everything that belongs to the account that was
+   * signed in, and KEEPS the legacy-import guard. `clearAll` drops that guard on
+   * purpose as a recovery path; here it would be a leak, because the next
+   * launch would re-import this device's old `sessions.json` into whichever
+   * account signs in next.
+   */
+  function clearAccountData() {
+    for (const key of kv.getAllKeys()) {
+      if (
+        key.startsWith(KEY.record) ||
+        key.startsWith(KEY.quarantine) ||
+        key.startsWith(KEY.word) ||
+        key.startsWith(KEY.delta) ||
+        key.startsWith('assessment/') ||
+        key === META_KEY.seq ||
+        key === META_KEY.inflight
+      ) {
+        kv.remove(key);
+      }
+    }
+    kv.trim?.();
+    records = null;
+    wordStats = null;
+    wordStatsList = null;
+    seqCounter = 0;
     recoveredInflight = 0;
     notify();
   }
@@ -669,6 +763,7 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     words: readonly { word: string; status: string }[],
     at: number,
     endedReason: SessionEndedReason,
+    strict = false,
   ) {
     if (endedReason !== 'completed' && endedReason !== 'stopped') return;
     const map = hydrateWords();
@@ -708,14 +803,99 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     for (const key of touched) {
       const stat = map.get(key)!;
       try {
-        kv.set(key, JSON.stringify(stat));
+        const value = JSON.stringify(stat);
+        kv.set(key, value);
+        if (strict && kv.getString(key) !== value) throw new Error('Word write verification failed');
       } catch (error) {
+        if (strict) throw error;
         warn(`[history] failed to persist word stat ${key}`, error);
       }
     }
     // New Map identity so consumers memoized on it re-derive.
     wordStats = new Map(map);
     wordStatsList = null;
+  }
+
+  type WordEvent = { id: string; words: { word: string; status: string }[]; at: number; endedReason: SessionEndedReason };
+  function journalWords(id: string, words: readonly { word: string; status: string }[], at: number, endedReason: SessionEndedReason) {
+    if (!kv.contains('assessment/word-baseline')) {
+      kv.set('assessment/word-baseline', JSON.stringify([...hydrateWords().values()]));
+    }
+    const key = `assessment/words/${id}`;
+    const value = JSON.stringify({ id, words: words.slice(0, MAX_WORD_DELTAS), at, endedReason });
+    kv.set(key, value);
+    if (kv.getString(key) !== value) throw new Error('Word journal verification failed');
+  }
+  function rebuildJournalWords() {
+    const raw = kv.getString('assessment/word-baseline');
+    if (!raw) return;
+    const baseline: WordStat[] = JSON.parse(raw);
+    const events: WordEvent[] = kv.getAllKeys().filter(k => k.startsWith('assessment/words/'))
+      .map(k => JSON.parse(kv.getString(k)!)).sort((a: WordEvent, b: WordEvent) => a.at - b.at || a.id.localeCompare(b.id));
+    for (const key of kv.getAllKeys()) if (key.startsWith(KEY.word)) kv.remove(key);
+    wordStats = new Map(baseline.map(stat => [wordKey(stat.word), { ...stat }]));
+    for (const [key, stat] of wordStats) kv.set(key, JSON.stringify(stat));
+    wordStatsList = null;
+    for (const event of events) recordWords(event.words, event.at, event.endedReason, true);
+  }
+  // A durable undo record makes the multi-key MMKV replacement recoverable if
+  // a disk write fails or the process exits halfway through rebuilding words.
+  const assessmentUndoKey = 'assessment/pending-write';
+  function recoverAssessmentWrite() {
+    const raw = kv.getString(assessmentUndoKey);
+    if (!raw) return;
+    const undo: { keys: Record<string, string | null> } = JSON.parse(raw);
+    for (const key of kv.getAllKeys()) if (key.startsWith(KEY.word) && !(key in undo.keys)) kv.remove(key);
+    for (const [key, value] of Object.entries(undo.keys)) {
+      if (value === null) kv.remove(key);
+      else {
+        kv.set(key, value);
+        if (kv.getString(key) !== value) throw new Error('Assessment recovery could not be saved');
+      }
+    }
+    kv.remove(assessmentUndoKey);
+    records = null;
+    wordStats = null;
+    wordStatsList = null;
+  }
+  /** Grade replacement preserves the base append log and never adds practice time. */
+  function applyAssessment(recordId: string, input: RecordSessionInput): boolean {
+    const old = hydrate().find(record => record.id === recordId);
+    if (!old || !kv.contains(`assessment/words/${recordId}`)) return false;
+    const next: SessionRecord = { ...old, accuracy: input.accuracy, fluency: input.fluency,
+      completeness: input.completeness, intonation: input.intonation, paceWpm: input.paceWpm,
+      targetWpm: input.targetWpm, fillerCount: input.fillerCount, spokenWords: input.spokenWords,
+      pauseCount: input.pauseCount, longestPauseMs: input.longestPauseMs, source: input.source,
+      wordCounts: input.wordCounts, challengingWords: input.challengingWords };
+    // Reject malformed imports without ever losing the saved basic attempt.
+    if (!parseRecord(next, { fallbackSeq: old.seq }).ok) return false;
+    const json = JSON.stringify(next);
+    if (JSON.stringify(old) === json) return true;
+    try {
+      const keys = [recordId, `assessment/base/${recordId}`, `assessment/words/${recordId}`,
+        ...kv.getAllKeys().filter(key => key.startsWith(KEY.word))];
+      const undo = JSON.stringify({ keys: Object.fromEntries(keys.map(key => [key, kv.getString(key) ?? null])) });
+      kv.set(assessmentUndoKey, undo);
+      if (kv.getString(assessmentUndoKey) !== undo) throw new Error('Undo write verification failed');
+      if (!kv.contains(`assessment/base/${recordId}`)) kv.set(`assessment/base/${recordId}`, JSON.stringify(old));
+      kv.set(recordId, json);
+      if (kv.getString(recordId) !== json) throw new Error('verify mismatch');
+      journalWords(recordId, input.words ?? [], old.completedAt, old.endedReason);
+      rebuildJournalWords();
+      kv.remove(assessmentUndoKey);
+      records = (records ?? []).map(record => record.id === recordId ? next : record);
+      notify();
+      return true;
+    } catch {
+      try { recoverAssessmentWrite(); } catch (error) { warn('[history] assessment recovery pending', error); }
+      return false;
+    }
+  }
+  function getBaseRecords() {
+    return hydrate().map(record => {
+      const raw = kv.getString(`assessment/base/${record.id}`);
+      return raw ? JSON.parse(raw) as SessionRecord : record;
+    });
   }
 
   // --- in-flight checkpoint --------------------------------------------------
@@ -854,6 +1034,8 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
 
   return {
     getRecords: hydrate,
+    getBaseRecords,
+    applyAssessment,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -870,8 +1052,12 @@ export function createHistoryStore(deps: HistoryStoreDeps) {
     beginSession,
     checkpointSession,
     endSession,
+    clearAccountData,
     exportHistory,
     importHistory,
+    getWordDeltas,
+    removeWordDeltas,
+    applyWordVerdicts,
     getQuarantine,
     getStats,
     getLastError: () => lastError,

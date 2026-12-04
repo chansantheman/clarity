@@ -309,6 +309,7 @@ export default function BibleChapterScreen() {
             onFinish={handlers.onStop}
             onDismiss={handlers.onErrorDismiss}
             onContinue={handlers.onContinue}
+            docked={handlers.docked}
             // The ceremony owns the moment; the pill's three-second roll-on only
             // starts once the sheet is out of the way, so the two never race.
             // A pending badge ceremony holds it off too — otherwise the auto
@@ -356,7 +357,7 @@ export default function BibleChapterScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  message: { fontSize: 17, fontFamily: fonts.semibold, textAlign: 'center' },
-  loading: { fontSize: 15, fontFamily: fonts.regular, marginTop: 12 },
+  message: { fontSize: 17, ...fonts.semibold, textAlign: 'center' },
+  loading: { fontSize: 15, ...fonts.regular, marginTop: 12 },
 });
 

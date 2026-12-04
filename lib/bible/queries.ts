@@ -1,6 +1,6 @@
 import { getDb } from '@/services/bible-db';
 
-import type { TranslationCode } from './canon';
+import { assertValidTranslationCode, type TranslationCode } from './canon';
 import type { BibleRef } from './ref';
 
 export type VerseRow = {
@@ -33,6 +33,7 @@ function cacheChapter(key: string, request: Promise<VerseRow[]>): Promise<VerseR
 /** Fetch one indexed chapter. The translation code is a closed union before it
  * reaches the table identifier, and all row values remain bound parameters. */
 export function getChapter(ref: BibleRef): Promise<VerseRow[]> {
+  assertValidTranslationCode(ref.code);
   const key = `${ref.code}:${ref.book}:${ref.chapter}`;
   const cached = chapterCache.get(key);
   if (cached) {
@@ -55,6 +56,7 @@ export function getChapter(ref: BibleRef): Promise<VerseRow[]> {
 export const fetchChapter = getChapter;
 
 export async function chapterCount(code: TranslationCode, book: number): Promise<number> {
+  assertValidTranslationCode(code);
   const db = await getDb(code);
   const row = await db.getFirstAsync<{ count: number }>(
     `SELECT COUNT(DISTINCT chapter) AS count FROM ${code}_verses WHERE book_id = ?`,
@@ -71,6 +73,7 @@ export async function verseCount(ref: BibleRef): Promise<number> {
 /** Fetch every chapter in a book in one indexed query for future book-reading
  * mode and developer verification. The UI uses generated stats for browsing. */
 export async function getBook(code: TranslationCode, book: number): Promise<Map<number, VerseRow[]>> {
+  assertValidTranslationCode(code);
   const db = await getDb(code);
   const rows = await db.getAllAsync<BookVerseRow>(
     `SELECT chapter, verse, text FROM ${code}_verses WHERE book_id = ? ORDER BY chapter ASC, verse ASC`,

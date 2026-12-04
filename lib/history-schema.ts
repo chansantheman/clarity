@@ -29,6 +29,8 @@ export const KEY = {
   word: 'w/',
   passage: 'p/',
   meta: 'meta/',
+  /** Per-record word verdicts awaiting upload; see `deltaKey`. */
+  delta: 'd/',
   /** Per-chapter verse coverage: bc/<CODE>/<bbb>/<ccc>. */
   bibleChapter: 'bc/',
   /** One lexicon discovery per key: lx/<normalized word>. */
@@ -66,6 +68,9 @@ export const META_KEY = {
   passageQuarantineCursor: 'meta/passageQuarantineCursor',
   /** Active TranslationCode; absent means the bundled default. */
   bibleTranslation: 'meta/bibleTranslation',
+  /** JSON array of InstalledTranslationMeta — translations downloaded from the
+   * PrayerPulse catalog. Absent or empty means only the bundled KJV/BSB exist. */
+  installedTranslations: 'meta/installedTranslations',
   inflight: 'meta/inflight',
 } as const;
 
@@ -93,6 +98,15 @@ export function parseRecordKey(key: string): { completedAt: number; seq: number 
   const seq = Number(match[2]);
   if (!Number.isSafeInteger(completedAt) || !Number.isSafeInteger(seq)) return null;
   return { completedAt, seq };
+}
+
+/**
+ * `d/<recordId>`: the compact per-word verdicts of one session, kept only until
+ * the sync layer has pushed them. The record itself stays scalar-only; this
+ * sidecar is what lets word mastery rebuild on another device.
+ */
+export function deltaKey(recordId: string): string {
+  return `${KEY.delta}${recordId}`;
 }
 
 export function wordKey(word: string): string {

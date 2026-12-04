@@ -1,11 +1,15 @@
+import { useProAccess } from '@/hooks/use-pro-access';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { usePaywall } from '@/hooks/use-paywall';
+import { Award, BadgeCheck, BookMarked, BookOpen, Gem, ChevronRight, Clock, Flame, Mic, Star, TrendingUp } from 'lucide-react-native';
 import { GlassContainer } from 'expo-glass-effect';
-import { Award, BadgeCheck, BookOpen, Clock, Flame, Gem, Mic, Star, TrendingUp } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecordsCard, type RecordRow } from '@/components/analytics/records-card';
+import { type ScoreChartPoint } from '@/components/analytics/score-chart';
 import { SpeakingScoreCard } from '@/components/analytics/speaking-score-card';
 import { EmptyStateCard } from '@/components/empty-state-card';
 import { useMinimizeOnScroll } from '@/components/glass-tabs';
@@ -13,46 +17,135 @@ import { HeaderActions } from '@/components/header-actions';
 import { CounterCard, SkillCard } from '@/components/metrics';
 import { SegmentedControl } from '@/components/segmented-control';
 import { IntroReveal } from '@/components/splash';
-import { palette } from '@/constants/colors';
-import { fonts } from '@/constants/fonts';
+import { GlassSurface, SectionHeader, ThemedText } from '@/components/ui';
+import { buttons, radius, spacing } from '@/constants/theme';
 import { useTranslation } from '@/hooks/use-app-settings';
 import { useBadgeSummary } from '@/hooks/use-badges';
 import { useBibleRollup } from '@/hooks/use-bible-progress';
 import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
+import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useSessionRecords, useWords } from '@/hooks/use-session-history';
-import type { SessionMode } from '@/types/history';
 import { useNow } from '@/hooks/use-now';
 import { useSpeakingSummary } from '@/hooks/use-speaking-summary';
-import { formatDayRange, timeAgo } from '@/lib/format';
+import { useTheme } from '@/hooks/use-theme';
+import { formatDayDetail, formatDayRange, formatMonthDay, timeAgo, weekdayInitial } from '@/lib/format';
 import { speakingScore } from '@/lib/score';
-import { bestSession, longestStreakRange, startOfLocalDay, totals } from '@/lib/stats';
+import {
+  bestSession,
+  dayKeyToMs,
+  longestStreakRange,
+  startOfLocalDay,
+  totals,
+  weeklySpeakingScores,
+} from '@/lib/stats';
+import { savedFeedbackEntries, subscribeFeedback, subscribePro } from '@/services/pro-access';
 
-const MODE_LABELS: Record<SessionMode, string> = {
+const MODE_LABELS = {
   passage: 'Passage',
   drill: 'Drill',
   freestyle: 'Freestyle',
   scripture: 'Scripture',
-};
+} as const;
 
 const RANGES = ['Week', 'Month', 'All time'] as const;
 /** Days each range scores over. All time is resolved from the first record. */
 const RANGE_DAYS = [7, 30, null] as const;
-/** Hundreds of daily bars are unreadable, so the all-time chart shows the most
- * recent stretch while the score above it covers everything. The section
- * subtitle says so. */
-const MAX_CHART_DAYS = 30;
+/** What the score delta is measured against, per range. All time has no prior
+ * window by construction, so its delta is always null and needs no suffix. */
+const DELTA_SUFFIXES = ['this week', 'this month', undefined] as const;
+const LOCKED_RANGES = [1, 2] as const;
+const FEEDBACK_ICON_TILE = 40;
+
+function SavedFeedbackRow({ count, coachingCount, assessmentCount }: { count: number; coachingCount: number; assessmentCount: number }) {
+  const { colors } = useTheme();
+  const subtitle =
+    count === 0
+      ? 'Completed coaching & sound reports stay yours'
+      : coachingCount > 0 && assessmentCount > 0
+        ? `${coachingCount} coaching · ${assessmentCount} pronunciation`
+        : coachingCount > 0
+          ? `${coachingCount} AI coaching ${coachingCount === 1 ? 'report' : 'reports'} · Read anytime`
+          : `${assessmentCount} pronunciation ${assessmentCount === 1 ? 'report' : 'reports'} · Read anytime`;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Saved feedback, ${subtitle}`}
+      onPress={() => {
+        Haptics.selectionAsync();
+        router.push('/feedback');
+      }}
+      style={({ pressed }) => pressed && styles.pressed}>
+      <GlassSurface radius="lg" interactive style={styles.feedbackCard}>
+        <View style={[styles.feedbackIconTile, { backgroundColor: colors.fill }]}>
+          <BookMarked
+            size={20}
+            color={colors.foreground}
+            strokeWidth={1.7}
+          />
+        </View>
+        <View style={styles.feedbackCopy}>
+          <ThemedText variant="callout" weight="semibold" numberOfLines={1}>
+            Saved feedback
+          </ThemedText>
+          <ThemedText variant="footnote" weight="regular" tone="secondary" numberOfLines={1}>
+            {subtitle}
+          </ThemedText>
+        </View>
+        <View style={styles.feedbackTrailing}>
+          {count > 0 && (
+            <View style={[styles.feedbackCountPill, { backgroundColor: colors.fill }]}>
+              <ThemedText variant="footnote" weight="semibold" tone="primary" style={styles.tabular}>
+                {count}
+              </ThemedText>
+            </View>
+          )}
+          <ChevronRight
+            size={18}
+            color={colors.tertiary}
+            strokeWidth={1.8}
+          />
+        </View>
+      </GlassSurface>
+    </Pressable>
+  );
+}
 
 export default function AnalyticsScreen() {
   useMarkInteractive();
 
   const onScroll = useMinimizeOnScroll();
-  const insets = useSafeAreaInsets();
-  const dark = useColorScheme() === 'dark';
-  const colors = dark ? palette.dark : palette.light;
-  const subtitleColor = dark ? '#9E9EA6' : '#77777E';
+  const insets = useScreenInsets();
 
   const [range, setRange] = useState(0);
+  const [feedbackEntries, setFeedbackEntries] = useState(savedFeedbackEntries);
+  const pro = useProAccess();
+  const { requirePro } = usePaywall();
+  useEffect(() => { if (!pro.isPro) setRange(0); }, [pro.isPro]);
+  useEffect(() => {
+    const update = () => setFeedbackEntries(savedFeedbackEntries());
+    const stopFeedback = subscribeFeedback(update);
+    const stopIdentity = subscribePro(update);
+    update();
+    return () => {
+      stopFeedback();
+      stopIdentity();
+    };
+  }, []);
+  const feedbackCounts = useMemo(() => {
+    let coaching = 0;
+    let assessment = 0;
+    for (const entry of feedbackEntries) {
+      if (entry.key.startsWith('coach/')) coaching += 1;
+      else if (entry.key.startsWith('assessment/')) assessment += 1;
+    }
+    return { total: coaching + assessment, coaching, assessment };
+  }, [feedbackEntries]);
+  const changeRange = (value: number) => {
+    if (value === 0 || pro.isPro) setRange(value);
+    else void requirePro(() => setRange(value), 'analytics');
+  };
   const records = useSessionRecords();
   const lexicon = useLexiconSummary();
   const badges = useBadgeSummary();
@@ -68,8 +161,39 @@ export default function AnalyticsScreen() {
     return Math.max(1, Math.round((startOfLocalDay(now) - first) / 86_400_000) + 1);
   }, [range, records, now]);
 
-  const summary = useSpeakingSummary(windowDays, Math.min(windowDays, MAX_CHART_DAYS));
+  const summary = useSpeakingSummary(windowDays);
   const { mastered } = useWords();
+
+  // What the chart plots. Week and month plot the window's days; all time
+  // plots the WHOLE history as weekly buckets instead of truncating, so the
+  // chart finally covers the same span as the score above it.
+  const chartPoints = useMemo<ScoreChartPoint[]>(() => {
+    if (range === 2) {
+      return weeklySpeakingScores(records, now).map((week, i, all) => ({
+        key: week.startKey,
+        label: formatMonthDay(dayKeyToMs(week.startKey)),
+        detail: formatDayRange(dayKeyToMs(week.startKey), dayKeyToMs(week.endKey)),
+        score: week.score,
+        sessions: week.sessions,
+        minutes: week.minutes,
+        skillCount: week.skillCount,
+        isCurrent: i === all.length - 1,
+      }));
+    }
+    return summary.days.map((day, i, all) => {
+      const ms = dayKeyToMs(day.dayKey);
+      return {
+        key: day.dayKey,
+        label: range === 0 ? weekdayInitial(ms) : formatMonthDay(ms),
+        detail: formatDayDetail(ms),
+        score: day.score,
+        sessions: day.sessions,
+        minutes: day.minutes,
+        skillCount: day.skillCount,
+        isCurrent: i === all.length - 1,
+      };
+    });
+  }, [range, records, now, summary.days]);
 
   // All-time bests. Every value derives from the stored skills, so records
   // written before the score definition changed still rank correctly.
@@ -121,30 +245,45 @@ export default function AnalyticsScreen() {
     <>
       <View style={styles.header}>
         <IntroReveal order={0}>
-          <Text style={[styles.screenTitle, { color: colors.foreground }]}>Analytics</Text>
+          <ThemedText variant="largeTitle">Analytics</ThemedText>
         </IntroReveal>
         <IntroReveal order={0} fade={false}>
           <HeaderActions streak={summary.streak} />
         </IntroReveal>
       </View>
       <IntroReveal order={1} style={styles.control}>
-        <SegmentedControl segments={RANGES} selectedIndex={range} onChange={setRange} />
+        <SegmentedControl
+          segments={RANGES}
+          selectedIndex={range}
+          onChange={changeRange}
+          lockedIndices={pro.isPro ? undefined : LOCKED_RANGES}
+        />
       </IntroReveal>
     </>
+  );
+
+  const feedbackRow = (
+    <SavedFeedbackRow
+      count={feedbackCounts.total}
+      coachingCount={feedbackCounts.coaching}
+      assessmentCount={feedbackCounts.assessment}
+    />
   );
 
   const scroll = {
     onScroll,
     scrollEventThrottle: 16,
+    showsVerticalScrollIndicator: false,
     style: { flex: 1 },
     contentContainerStyle: {
-      paddingTop: insets.top + 24,
-      paddingHorizontal: 20,
-      paddingBottom: 140,
+      paddingTop: insets.top + spacing.xxl,
+      paddingLeft: insets.left + spacing.xl,
+      paddingRight: insets.right + spacing.xl,
+      paddingBottom: insets.tabBarBottomInset,
     },
   } as const;
 
-  if (summary.empty) {
+  if (summary.empty && records.length === 0) {
     return (
       <Animated.ScrollView {...scroll}>
         {header}
@@ -155,12 +294,12 @@ export default function AnalyticsScreen() {
             subtitle="Finish a practice session and your speaking score, skills, and records will show up here."
           />
         </IntroReveal>
+        <IntroReveal order={3} fade={false} style={styles.feedbackSection}>
+          {feedbackRow}
+        </IntroReveal>
       </Animated.ScrollView>
     );
   }
-
-  const chartTruncated = windowDays > summary.days.length;
-  const rangeLabel = RANGES[range].toLowerCase();
 
   return (
     <Animated.ScrollView {...scroll}>
@@ -170,20 +309,18 @@ export default function AnalyticsScreen() {
         <SpeakingScoreCard
           score={summary.score}
           delta={summary.scoreDelta ?? undefined}
-          days={summary.days}
-          chartNote={
-            chartTruncated
-              ? `Score covers all ${windowDays} days; the chart shows the last ${summary.days.length}.`
-              : undefined
-          }
+          deltaSuffix={DELTA_SUFFIXES[range]}
+          points={chartPoints}
+          note={range === 2 ? 'Each bar is one week.' : undefined}
         />
       </IntroReveal>
 
+      <IntroReveal order={3} fade={false} style={styles.feedbackSection}>
+        {feedbackRow}
+      </IntroReveal>
+
       <IntroReveal order={3}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Skills</Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          How each part of your speaking is trending
-        </Text>
+        <SectionHeader title="Skills" subtitle="How each part of your speaking is trending" />
       </IntroReveal>
       <IntroReveal order={4} fade={false} style={styles.sectionCard}>
         <SkillCard
@@ -194,20 +331,20 @@ export default function AnalyticsScreen() {
       </IntroReveal>
 
       <IntroReveal order={5}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-          {range === 0 ? 'This week' : range === 1 ? 'This month' : 'All time'}
-        </Text>
-        <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-          {range === 2
-            ? `Your effort across ${windowDays} days of practice`
-            : `Your effort over the last ${windowDays} days`}
-        </Text>
+        <SectionHeader
+          title={range === 0 ? 'This week' : range === 1 ? 'This month' : 'All time'}
+          subtitle={
+            range === 2
+              ? `Your effort across ${windowDays} days of practice`
+              : `Your effort over the last ${windowDays} days`
+          }
+        />
       </IntroReveal>
       <IntroReveal order={6} fade={false} style={styles.sectionCard}>
         {/* Three counters, so the second row carries one full-width card rather
             than a half-width card beside a gap. GlassContainer groups all three
             so their glass composites as one set; `spacing` is left unset on
-            purpose — raising it past the 10px gaps would fuse the cards into a
+            purpose — raising it past the grid's gaps would fuse the cards into a
             single blob instead of keeping them a legible grid. */}
         <GlassContainer style={styles.counterGroup}>
           <View style={styles.counterRow}>
@@ -246,15 +383,9 @@ export default function AnalyticsScreen() {
             />
           </View>
           <View style={styles.counterRow}>
-            {/* All-time by nature, like "Words mastered": a lexicon entry is
-                found or it isn't, and finding one is not something a week can
-                take back. No window delta. */}
-            <CounterCard
-              icon={Gem}
-              label="Lexicon"
-              value={lexicon.found}
-              unit="found"
-            />
+            {/* All-time by nature, like "Words mastered": a lexicon entry is found
+                or it isn't, and a quiet week cannot take it back. No window delta. */}
+            <CounterCard icon={Gem} label="Lexicon" value={lexicon.found} unit="found" />
             <CounterCard
               icon={BookOpen}
               label="Chapters"
@@ -263,11 +394,8 @@ export default function AnalyticsScreen() {
             />
           </View>
           <View style={styles.counterRow}>
-            {/* Full width, alone, because the meaningful thing about a badge count
-                is its DENOMINATOR — "14 of 81" is the whole point of a finite
-                collection, and it does not fit in a half-width card beside
-                another. All-time by nature, like the two above it: nothing here
-                can be taken back by a quiet week. */}
+            {/* Full width because the meaningful part of a badge count is its
+                denominator: "14 of 81" is the point of a finite collection. */}
             <CounterCard
               icon={Award}
               label="Badges"
@@ -281,10 +409,7 @@ export default function AnalyticsScreen() {
       {recordRows.length > 0 && (
         <>
           <IntroReveal order={7}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Records</Text>
-            <Text style={[styles.sectionSubtitle, { color: subtitleColor }]}>
-              Your all-time bests
-            </Text>
+            <SectionHeader title="Records" subtitle="Your all-time bests" />
           </IntroReveal>
           <IntroReveal order={8} fade={false} style={styles.sectionCard}>
             <RecordsCard rows={recordRows} />
@@ -301,34 +426,56 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  screenTitle: {
-    fontSize: 34,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.5,
-  },
   control: {
-    marginTop: 18,
-  },
-  sectionTitle: {
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    letterSpacing: -0.3,
-    marginTop: 28,
-  },
-  sectionSubtitle: {
-    fontSize: 15,
-    fontFamily: fonts.regular,
-    marginTop: 4,
-    marginBottom: 4,
+    marginTop: spacing.xl,
   },
   sectionCard: {
-    marginTop: 12,
+    marginTop: spacing.md,
+  },
+  feedbackSection: {
+    marginTop: spacing.lg,
+  },
+  feedbackCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  feedbackIconTile: {
+    width: FEEDBACK_ICON_TILE,
+    height: FEEDBACK_ICON_TILE,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  feedbackCopy: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  feedbackTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 0,
+  },
+  feedbackCountPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
+  pressed: {
+    opacity: buttons.pressedOpacity,
   },
   counterGroup: {
-    gap: 10,
+    gap: spacing.md,
   },
   counterRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
   },
 });

@@ -1,22 +1,16 @@
-/** SF Pro Rounded — the app-wide typeface, loaded at runtime in the root
- * layout. Use these families instead of `fontWeight`: each entry is a single
- * face, and pairing a face with a mismatched fontWeight makes iOS synthesize
- * or fall back to the system font. */
-export const fonts = {
-  regular: 'SFProRounded-Regular',
-  medium: 'SFProRounded-Medium',
-  semibold: 'SFProRounded-Semibold',
-  bold: 'SFProRounded-Bold',
-  heavy: 'SFProRounded-Heavy',
-} as const;
+import type { TextStyle } from 'react-native';
 
-/** Font map for expo-font's useFonts, keyed by PostScript name so runtime
- * loading (Expo Go) and build-time embedding (dev builds) resolve the same
- * fontFamily strings. */
-export const fontAssets = {
-  [fonts.regular]: require('@/assets/fonts/SF-Pro-Rounded-Regular.otf'),
-  [fonts.medium]: require('@/assets/fonts/SF-Pro-Rounded-Medium.otf'),
-  [fonts.semibold]: require('@/assets/fonts/SF-Pro-Rounded-Semibold.otf'),
-  [fonts.bold]: require('@/assets/fonts/SF-Pro-Rounded-Bold.otf'),
-  [fonts.heavy]: require('@/assets/fonts/SF-Pro-Rounded-Heavy.otf'),
-};
+/** One face of the app typeface: the family plus, where the platform resolves
+ * weight inside a family, the weight. Spread it into a style. */
+export type FontFace = Pick<TextStyle, 'fontFamily' | 'fontWeight'>;
+
+export type FontFaceName = 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
+
+/** The web font loader registers each weight under its own family name. */
+export const fonts = {
+  regular: { fontFamily: 'SFProRounded-Regular' },
+  medium: { fontFamily: 'SFProRounded-Medium' },
+  semibold: { fontFamily: 'SFProRounded-Semibold' },
+  bold: { fontFamily: 'SFProRounded-Bold' },
+  heavy: { fontFamily: 'SFProRounded-Heavy' },
+} as const satisfies Record<FontFaceName, FontFace>;

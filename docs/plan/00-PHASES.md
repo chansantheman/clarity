@@ -8,7 +8,7 @@ file to know *what order to build in and why*; read the lane docs for the actual
 | [`01-brief.md`](./01-brief.md) | — | The owner's intent, verified DB facts, codebase ground truth |
 | [`02-data-architecture.md`](./02-data-architecture.md) | A | Data packaging, content layer, progress persistence, session seam, routes |
 | [`03-product-ux.md`](./03-product-ux.md) | B | Bible tab, home, live reading screen, completion moments, gamification |
-| [`04-backend-shipping.md`](./04-backend-shipping.md) | C | Auth, sync, Supabase, notifications, licensing, git, App Store |
+| [`04-backend-shipping.md`](./04-backend-shipping.md) | C | Auth, sync, Supabase, notifications, production, git, App Store |
 | [`05-android.md`](./05-android.md) | — | Android: what ports, how to diverge, per-phase delta, Play Store |
 | [`06-design-philosophy.md`](./06-design-philosophy.md) | — | **How it should feel.** Motion tiers, haptic vocabulary, gamification ethics |
 
@@ -34,7 +34,7 @@ unedited, so where you see a contradiction, this table wins.
 | 5 | Chapter completion rule | Bitmap full — every verse banked | `spokenWords/total ≥ 0.98` **and** final verse entered | **Both, composed.** Keep Lane A's storage model (chapter complete ⟺ coverage bitmap full), but bank an individual *verse* when the frontier reaches **≥ 98% of that verse's words**, not 100%. Lane B's tolerance exists to survive the recognizer swallowing a trailing word; applying it per-verse rather than per-chapter gets that robustness without a second completion rule to keep in sync. |
 | 6 | Word-index → verse lookup | Binary search | Forward-only cursor | **Both, different call sites.** The live top bar uses the forward cursor (O(1) amortized, cannot regress if recognition jitters). `verseIndexAt` stays a binary search for arbitrary lookups (results sheet, resume, deep links). |
 | 7 | Do scripture sessions feed the speaking score? | Not ruled | **No** | **No** — adopt Lane B. KJV at 130 wpm is not comparable to the practice corpus; folding it in would silently drag the Analytics score the owner likes. Scripture counts for minutes, streak, and progress. `lib/score.ts`'s `isScorable` is where this is enforced. |
-| 8 | Which database ships | Pre-indexed `kjv.db` | — | **Neither — see Phase 1.** Lane C found `kjv.db` declares itself GPL, and separately that it contains **zero** Strong's/morphology markup despite its title. Build your own DB from clean public-domain text, or ship CC0 `BSB.db`. Lane A's entire pipeline still applies; only the *source file* changes. |
+| 8 | Which database ships | Pre-indexed Bible database | — | **Select the launch translation and source artifact before Phase 1.** Lane A's entire pipeline applies; only the source file changes. |
 
 ---
 
@@ -65,11 +65,6 @@ manifest (`NSPrivacyCollectedDataTypes` is an empty array). Apple cross-checks a
 privacy policy, and nutrition labels; disagreement is a 5.1.1 rejection. **This is the highest-value
 fix in the whole plan and it has nothing to do with the Bible.** Phase 0.
 
-**4. Three of the sibling translation files forbid commercial use.** `AKJV.db`, `LITV.db`, and
-`MKJV.db` declare non-commercial-only terms; `NHEB.db`'s license is unknown. The obvious Pro-tier
-plan ("unlock more translations") walks straight into that. `BSB.db` is **CC0** — the cleanest
-license in the folder. Audit `translations.license` on every file before it ships.
-
 **5. The App Store 12+ age tier no longer exists.** Replaced 2026-01-31 by 4+/9+/13+/16+/18+. Any
 advice naming 12+ is stale. This app is 4+ or 9+.
 
@@ -93,7 +88,7 @@ has chosen a replacement.
 *Done when:* the JS bundle contains no Azure key and pronunciation still works.
 
 **Phase 1 — The Bible database.** *(Lane A §A1, gated by Lane C §4.9)*
-**First, resolve licensing** — it decides what file you build against. Then: `scripts/prepare-bible-db.ts`
+**First, select the launch translation and source artifact.** Then: `scripts/prepare-bible-db.ts`
 (bun, `bun:sqlite`, no new dependency) emits a pre-indexed `assets/bible/<code>.db` plus a
 generated `chapter-stats` module, asserting 66 books / 1,189 chapters / 31,102 verses.
 `bunx expo install expo-sqlite`. `services/bible-db.ts` owns the asset→disk copy.
@@ -112,8 +107,8 @@ them, same rule as `lib/history-schema.ts`. Runs fully parallel with Phase 1.
 Add `'scripture'` to `SessionMode` and `MODES`. **Hoist the version check above the enum checks
 in `parseRecord`** (finding #1). `RECORD_SCHEMA_VERSION` stays **2** — adding a union member
 changes no field's meaning, so there is nothing to migrate and no migration to write.
-*Done when:* `{v:3, mode:'karaoke'}` parses read-only and is never rewritten, while
-`{v:2, mode:'karaoke'}` still returns `bad-mode`.
+*Done when:* `{v:3, mode:'future-mode'}` parses read-only and is never rewritten, while
+`{v:2, mode:'future-mode'}` still returns `bad-mode`.
 
 **Phase 4 — Extract `ReadingSession`.** *(Lane A §A2.5)*
 Lift the body of `app/session/[passageId].tsx` into `components/session/reading-session.tsx`,
@@ -464,10 +459,8 @@ split it at a "done when" boundary.
 
 Nobody should guess these.
 
-1. **The licensing call (gates Phase 1).** Build your own KJV database from verified public-domain
-   text, or ship CC0 `BSB.db`? Lane C recommends building your own with BSB as fallback.
-2. **Does the bundle id change?** Keeping `com.schroedernathan.clarity` preserves the ASC record,
-   provisioning, TestFlight testers, and installed users' local data.
+1. **The launch translation and source artifact.** [OWNER-MANAGED] Select before Phase 1.
+2. **Does the bundle id change?** [RESOLVED] Changing to `com.DiscipleshipTech.SpeakTheBible`. (Note: This is a change from `com.schroedernathan.clarity`, meaning a new App Store Connect record and provisioning profile will be needed).
 3. **`group.SHARED_APP_GROUP_ID_TBD`** and **`HOLY_SCROLL_BUNDLE_ID_TBD`** — needed only if you
    want Tier 2 Holy Scroll SSO. Requires both apps on team `R23HRQJN98`.
 4. **Are there real users on the current bundle id in production?** Decides whether a bundle-id

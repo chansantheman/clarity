@@ -195,7 +195,7 @@ export function LexiconEntrySheet({
 function highlight(text: string, norm: string, accent: string) {
   return text.split(/(\s+)/).map((token, index) =>
     normalizeToken(token) === norm ? (
-      <Text key={index} style={{ color: accent, fontFamily: fonts.semibold }}>
+      <Text key={index} style={{ color: accent, ...fonts.semibold }}>
         {token}
       </Text>
     ) : (
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  word: { fontSize: 34, fontFamily: fonts.bold, letterSpacing: -0.5, paddingRight: 44 },
+  word: { fontSize: 34, ...fonts.bold, letterSpacing: -0.5, paddingRight: 44 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   rarityChip: {
     flexDirection: 'row',
@@ -238,9 +238,9 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     borderCurve: 'continuous',
   },
-  rarityLabel: { fontSize: 12, fontFamily: fonts.bold, letterSpacing: 0.4 },
-  suit: { fontSize: 13, fontFamily: fonts.medium },
-  where: { fontSize: 13, fontFamily: fonts.medium, marginTop: 14 },
+  rarityLabel: { fontSize: 12, ...fonts.bold, letterSpacing: 0.4 },
+  suit: { fontSize: 13, ...fonts.medium },
+  where: { fontSize: 13, ...fonts.medium, marginTop: 14 },
   verseBox: {
     marginTop: 8,
     padding: 14,
@@ -249,8 +249,8 @@ const styles = StyleSheet.create({
     minHeight: 72,
     justifyContent: 'center',
   },
-  verse: { fontSize: 16, fontFamily: fonts.regular, lineHeight: 23 },
-  occurrences: { fontSize: 13, fontFamily: fonts.medium, marginTop: 12 },
+  verse: { fontSize: 16, ...fonts.regular, lineHeight: 23 },
+  occurrences: { fontSize: 13, ...fonts.medium, marginTop: 12 },
   readPill: {
     height: 56,
     borderRadius: 28,
@@ -261,5 +261,5 @@ const styles = StyleSheet.create({
     gap: 9,
     marginTop: 16,
   },
-  readLabel: { fontSize: 17, fontFamily: fonts.semibold },
+  readLabel: { fontSize: 17, ...fonts.semibold },
 });

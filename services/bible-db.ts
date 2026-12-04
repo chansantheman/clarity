@@ -4,7 +4,9 @@ import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { TranslationCode } from '@/lib/bible/canon';
-import { TRANSLATIONS } from '@/lib/bible/canon';
+import { assertValidTranslationCode } from '@/lib/bible/canon';
+import { getInstalledTranslation } from '@/lib/bible/catalog';
+import { rebuildDownloadedDatabase } from '@/services/translation-download';
 
 /** The one place a translation code is bound to a bundled file. Adding ASV is
  * one line here plus one file in assets/bible/. */
@@ -47,6 +49,7 @@ function getSQLite(): typeof import('expo-sqlite') {
 }
 
 async function install(code: TranslationCode): Promise<SQLite.SQLiteDatabase> {
+  assertValidTranslationCode(code);
   const sqlite = getSQLite();
   const fileName = `${code}.db`;
 
@@ -71,11 +74,15 @@ async function install(code: TranslationCode): Promise<SQLite.SQLiteDatabase> {
         throw new Error(`Failed to resolve bundled asset for ${code}`);
       }
     } else {
-      const translation = TRANSLATIONS[code];
-      if (translation && translation.remoteUrl) {
-        throw new Error(`Remote download for ${code} not yet implemented`);
+      const installed = getInstalledTranslation(code);
+      if (installed) {
+        // The downloaded JSON is the durable artifact; this SQLite file is a
+        // derived index rebuilt from it whenever it's missing (fresh install,
+        // cleared cache) — never the other way around.
+        await rebuildDownloadedDatabase(code, dest);
+      } else {
+        throw new Error(`Unknown translation ${code}`);
       }
-      throw new Error(`Unknown translation ${code}`);
     }
   }
 

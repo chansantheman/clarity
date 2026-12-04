@@ -14,6 +14,7 @@ import { getRecords, getWordStats, subscribe } from '@/services/session-history'
 import type { SessionRecord, SkillProfile, WordStat } from '@/types/history';
 
 import { useDailyGoal } from './use-app-settings';
+import { useSettings } from './use-settings';
 import { useNow } from './use-now';
 
 /** All persisted session records, oldest first; re-renders on every save. */
@@ -86,5 +87,9 @@ export function useWords(count = 5): {
 /** Weakest-skill content picks for the Practice tab's Recommended section. */
 export function useRecommendations(): RecommendationSet {
   const records = useSessionRecords();
-  return useMemo(() => recommend(records, skillProfile(records)), [records]);
+  const { prioritySkill } = useSettings();
+  return useMemo(
+    () => recommend(records, skillProfile(records), prioritySkill),
+    [records, prioritySkill],
+  );
 }

@@ -9,12 +9,7 @@
  *   3. Effort counters (practice time, sessions, streak).
  *
  * PURE module — no React, no imports from `services/`. Safe under bun.
- *
- * Skill icons live in `constants/skill-icons.tsx` instead of here: they're
- * React components (from lucide-react-native), and importing one drags in
- * react-native-svg → react-native, which breaks under bun's plain runtime.
- * `lib/score.ts` and `lib/stats.ts` import this module for `SCORE_BANDS` and
- * `SKILL_ORDER`, and their test scripts must keep running without Metro.
+ * Skill icons live in `constants/skill-icons.tsx` (Lucide components would break bun).
  */
 
 import type { SkillKey } from '@/types/history';
@@ -39,6 +34,17 @@ export const SKILL_LABELS: Record<SkillKey, string> = {
   intonation: 'Expression',
 };
 
+/** Forward-looking one-liners for choosing a skill to work on (onboarding and
+ * Settings). `REASONS` in `lib/recommendations.ts` is the past-tense sibling
+ * that explains a recommendation already made. */
+export const SKILL_GOALS: Record<SkillKey, string> = {
+  accuracy: 'Say every sound clearly.',
+  fluency: 'Speak smoothly, without stumbles.',
+  pace: 'Hold a steady speed.',
+  fillers: 'Cut the um and the uh.',
+  intonation: 'Add melody and emphasis.',
+};
+
 /**
  * The one band vocabulary for a 0–100 score, widest band first. Bands are wide
  * so a label feels earned rather than incremental, and they're shared by every
@@ -53,16 +59,15 @@ export const SCORE_BANDS: readonly { min: number; label: string }[] = [
 ] as const;
 
 /**
- * Metric colors. The color rule is encoded by construction: there is no `bad`
- * entry, so no metric can render red.
+ * The color rule for metric surfaces lives in `constants/colors.ts` now, so
+ * metric colors can't drift from the rest of the app. It is still encoded by
+ * construction — the palette has no metric red, so no metric can render one:
  *
- *   - Values are always `ink`. A score is never colored by how good it is.
- *   - `positive` is only for an improving delta; `flat` covers flat/declining.
+ *   - Values are always `foreground`. A score is never colored by how good it is.
+ *   - `positive` is only for an improving delta; `tertiary` covers flat/declining.
  *   - `focus` is only for the single FOCUS pill on the weakest skill.
- *
- * Dark values are derived from the already-tuned maps in `progress-card.tsx`
- * and `empty-state-card.tsx` so metric surfaces match the rest of the app.
  */
+
 export const metricColors = {
   light: {
     ink: '#111114',

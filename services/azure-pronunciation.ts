@@ -1,170 +1,30 @@
-/**
- * Azure Speech Pronunciation Assessment through the server-side API route.
- *
- * Each chunk POSTs raw WAV bytes (16kHz/16-bit/mono PCM — exactly what the
- * recognition recorder persists) with the assessment params in the
- * base64-encoded reference-text header. The server constructs Azure's
- * `Pronunciation-Assessment` header with its private credentials. The short-audio
- * endpoint caps audio at 30s, so callers chunk to <=28s (services/scoring.ts).
- *
- * Any failure (network, non-2xx, NoMatch, malformed JSON) resolves to `null`
- * for that chunk — the engine NEVER dead-ends on Azure.
- */
-
-import { fetch } from 'expo/fetch';
-
-export type AzureErrorType = 'None' | 'Omission' | 'Insertion' | 'Mispronunciation';
-
-export type AzureWordResult = {
-  word: string;
-  accuracyScore: number | null;
-  errorType: AzureErrorType;
-};
-
-export type ChunkAssessment = {
-  accuracyScore: number;
-  fluencyScore: number;
-  completenessScore: number;
-  /** Absent in some regions/locales — callers fall back to fluency. */
-  prosodyScore: number | null;
-  pronScore: number;
-  words: AzureWordResult[];
-};
-
-const REQUEST_TIMEOUT_MS = 30_000;
-const PRONUNCIATION_ASSESSMENT_PATH = '/api/pronunciation-assessment';
-
-/** UTF-8 → base64, dependency-free (Hermes lacks Buffer; btoa chokes on non-Latin-1). */
-export function utf8ToBase64(input: string): string {
-  const bytes: number[] = [];
-  for (const ch of input) {
-    const code = ch.codePointAt(0)!;
-    if (code < 0x80) bytes.push(code);
-    else if (code < 0x800) {
-      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-    } else if (code < 0x10000) {
-      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-    } else {
-      bytes.push(
-        0xf0 | (code >> 18),
-        0x80 | ((code >> 12) & 0x3f),
-        0x80 | ((code >> 6) & 0x3f),
-        0x80 | (code & 0x3f),
-      );
-    }
-  }
-  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i];
-    const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
-    const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
-    out += table[b0 >> 2];
-    out += table[((b0 & 0x03) << 4) | (b1 >> 4)];
-    out += i + 1 < bytes.length ? table[((b1 & 0x0f) << 2) | (b2 >> 6)] : '=';
-    out += i + 2 < bytes.length ? table[b2 & 0x3f] : '=';
-  }
-  return out;
-}
-
-function toNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function toErrorType(value: unknown): AzureErrorType {
-  switch (value) {
-    case 'Omission':
-    case 'Insertion':
-    case 'Mispronunciation':
-      return value;
-    default:
-      return 'None';
-  }
-}
-
-/** Parse a `format=detailed` recognition response with assessment scores. Exported for tests. */
-export function parseAssessmentResponse(json: unknown): ChunkAssessment | null {
-  const root = json as Record<string, unknown> | null;
-  if (!root || root.RecognitionStatus !== 'Success') return null;
-  const nbest = (root.NBest as Record<string, unknown>[] | undefined)?.[0];
-  if (!nbest) return null;
-
-  // Scores appear either at the NBest root or nested under PronunciationAssessment.
-  const pa = (nbest.PronunciationAssessment as Record<string, unknown> | undefined) ?? nbest;
-  const accuracyScore = toNumber(pa.AccuracyScore) ?? toNumber(nbest.AccuracyScore);
-  const fluencyScore = toNumber(pa.FluencyScore) ?? toNumber(nbest.FluencyScore);
-  const completenessScore = toNumber(pa.CompletenessScore) ?? toNumber(nbest.CompletenessScore);
-  const pronScore = toNumber(pa.PronScore) ?? toNumber(nbest.PronScore);
-  const prosodyScore = toNumber(pa.ProsodyScore) ?? toNumber(nbest.ProsodyScore);
-  if (accuracyScore == null || pronScore == null) return null;
-
-  const rawWords = Array.isArray(nbest.Words) ? (nbest.Words as Record<string, unknown>[]) : [];
-  const words: AzureWordResult[] = rawWords.map((w) => {
-    const wpa = (w.PronunciationAssessment as Record<string, unknown> | undefined) ?? w;
-    return {
-      word: typeof w.Word === 'string' ? w.Word : '',
-      accuracyScore: toNumber(wpa.AccuracyScore) ?? toNumber(w.AccuracyScore),
-      errorType: toErrorType(wpa.ErrorType ?? w.ErrorType),
-    };
+/** Authenticated transport. Provider credentials only exist on Convex. */
+import * as Crypto from 'expo-crypto';
+import { premiumHeaders, premiumFetch, requestPremium, type PremiumContext } from '@/services/pro-access';
+import { parseAssessmentResponse, type ChunkAssessment } from './azure-assessment';
+export * from './azure-assessment';
+type Config = { context: PremiumContext; locale?: string };
+export async function assessChunk(wavBytes: Uint8Array, referenceText: string, config: Config): Promise<ChunkAssessment | null> {
+  const fingerprint = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,
+    Array.from(wavBytes).join(',') + referenceText + (config.locale ?? 'en-US'));
+  const response = await requestPremium('/api/speech-assessment', {
+    headers: { ...premiumHeaders(fingerprint, config.context), 'Content-Type': 'audio/wav',
+      'X-Reference-Text': encodeURIComponent(referenceText), 'X-Accent-Locale': config.locale ?? 'en-US' },
+    body: new Uint8Array(wavBytes),
   });
-
-  return {
-    accuracyScore,
-    fluencyScore: fluencyScore ?? accuracyScore,
-    completenessScore: completenessScore ?? 100,
-    prosodyScore,
-    pronScore,
-    words,
-  };
+  return parseAssessmentResponse(await response.json());
 }
-
-/**
- * Assess one <=30s WAV chunk against its reference text through the app server.
- * Resolves `null` on any failure or NoMatch.
- */
-export async function assessChunk(
-  wavBytes: Uint8Array,
-  referenceText: string,
-): Promise<ChunkAssessment | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  // Copy into a fresh ArrayBuffer-backed view so the body satisfies BodyInit
-  // regardless of the source buffer's typing (ArrayBufferLike).
-  const body: Uint8Array<ArrayBuffer> = new Uint8Array(wavBytes);
-  try {
-    const response = await fetch(PRONUNCIATION_ASSESSMENT_PATH, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
-        'X-Pronunciation-Reference': utf8ToBase64(referenceText),
-        Accept: 'application/json',
-      },
-      body,
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      if (__DEV__) console.warn(`[azure] assessment route failed: HTTP ${response.status}`);
-      return null;
+export async function assessSession(chunks: { wavBytes: Uint8Array; referenceText: string }[], config: Config): Promise<(ChunkAssessment | null)[]> {
+  const results: (ChunkAssessment | null)[] = Array(chunks.length).fill(null);
+  let next = 0;
+  const outcomes = await Promise.allSettled(Array.from({ length: Math.min(3, chunks.length) }, async () => {
+    while (next < chunks.length) {
+      const index = next++;
+      results[index] = await assessChunk(chunks[index].wavBytes, chunks[index].referenceText, config);
     }
-    return parseAssessmentResponse(await response.json());
-  } catch (error) {
-    if (__DEV__) console.warn('[azure] assessment route failed:', error);
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/**
- * Assess all chunks SEQUENTIALLY (free-tier throttling). Per-chunk failures
- * yield `null` entries; the caller aggregates whatever succeeded.
- */
-export async function assessSession(
-  chunks: { wavBytes: Uint8Array; referenceText: string }[],
-): Promise<(ChunkAssessment | null)[]> {
-  const results: (ChunkAssessment | null)[] = [];
-  for (const chunk of chunks) {
-    results.push(await assessChunk(chunk.wavBytes, chunk.referenceText));
-  }
+  }));
+  await premiumFetch('/api/pro/assessment-done', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionKey: config.context.sessionKey }) }).catch(() => {});
+  const failed = outcomes.find(outcome => outcome.status === 'rejected');
+  if (failed?.status === 'rejected') throw failed.reason;
   return results;
 }

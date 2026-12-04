@@ -8,23 +8,48 @@
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
-      "channel": "development"
+      "env": {
+        "APP_VARIANT": "development"
+      }
     },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "channel": "preview"
+      "channel": "preview",
+      "env": {
+        "APP_VARIANT": "preview"
+      }
+    },
+    "simulator": {
+      "extends": "preview",
+      "environment": "development",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_AUTOMATION": "1",
+        "EXPO_PUBLIC_MOCK_PRACTICE": "1",
+        "EXPO_PUBLIC_SEED_HOOKS": "1"
+      }
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
+      "ios": {
+        "image": "latest"
+      },
+      "env": {
+        "APP_VARIANT": "production"
+      },
       "channel": "production"
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "ascAppId": "6798466426"
+        "ascAppId": "6800457983",
+        "metadataPath": "./store.config.json"
       }
     }
   }

@@ -1,47 +1,29 @@
+import { Lock } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { fonts } from '@/constants/fonts';
-import { spring } from '@/constants/motion';
+import { ThemedText } from '@/components/ui';
+import { radius, spacing, springs } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
+/** Inset of the thumb inside the track. Sub-grid on purpose: it is the visual
+ * hairline that separates thumb from track, not a spacing decision. */
 const TRACK_PADDING = 3;
-/** 44pt: the hit-target floor, so the segments need no hitSlop. */
+
+/** Minimum comfortable touch target. */
 const HEIGHT = 44;
 
-const THEME = {
-  light: {
-    track: 'rgba(17,17,20,0.07)',
-    thumb: '#1C1C21',
-    label: '#111114',
-    activeLabel: '#FFFFFF',
-  },
-  dark: {
-    track: 'rgba(255,255,255,0.08)',
-    thumb: '#F2F2F5',
-    label: '#FFFFFF',
-    activeLabel: '#111114',
-  },
-} as const;
+const LOCK_ICON_SIZE = 13;
 
 export type SegmentedControlProps = {
   segments: readonly string[];
   selectedIndex: number;
   onChange: (index: number) => void;
-  /** Drops from the default 15pt for crowded variants. Four segments at 15pt
-   * overflow on a 375pt device — "Places" and "Relics" are the long ones. */
+  /** Segment indices gated behind Clarity Pro; displays a subtle lock glyph. */
+  lockedIndices?: readonly number[];
+  /** Drops the label from the default size for crowded variants. Four segments
+   * overflow on a 375pt device. */
   labelSize?: number;
   style?: StyleProp<ViewStyle>;
 };
@@ -53,18 +35,18 @@ export function SegmentedControl({
   segments,
   selectedIndex,
   onChange,
+  lockedIndices,
   labelSize,
   style,
 }: SegmentedControlProps) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const theme = THEME[scheme];
+  const { colors } = useTheme();
 
   const [trackWidth, setTrackWidth] = useState(0);
   const segmentWidth = trackWidth > 0 ? (trackWidth - TRACK_PADDING * 2) / segments.length : 0;
 
   const offset = useSharedValue(selectedIndex);
   useEffect(() => {
-    offset.value = withSpring(selectedIndex, spring.snap);
+    offset.value = withSpring(selectedIndex, springs.snap);
   }, [selectedIndex, offset]);
 
   const thumbStyle = useAnimatedStyle(() => ({
@@ -73,37 +55,49 @@ export function SegmentedControl({
 
   return (
     <View
-      style={[styles.track, { backgroundColor: theme.track }, style]}
+      style={[styles.track, { backgroundColor: colors.fillTranslucent }, style]}
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
       {segmentWidth > 0 && (
         <Animated.View
           style={[
             styles.thumb,
-            { width: segmentWidth, backgroundColor: theme.thumb },
+            { width: segmentWidth, backgroundColor: colors.inverseSurface },
             thumbStyle,
           ]}
         />
       )}
-      {/* Deliberately NOT a PressableScale: the thumb sliding under your finger
-          IS the press response here, and scaling the segment would fight it. */}
-      {segments.map((segment, index) => (
-        <Pressable
-          key={segment}
-          onPress={() => {
-            if (index !== selectedIndex) onChange(index);
-          }}
-          style={styles.segment}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.label,
-              labelSize != null && { fontSize: labelSize },
-              { color: index === selectedIndex ? theme.activeLabel : theme.label },
-            ]}>
-            {segment}
-          </Text>
-        </Pressable>
-      ))}
+      {segments.map((segment, index) => {
+        const selected = index === selectedIndex;
+        const locked = lockedIndices?.includes(index) ?? false;
+        return (
+          <Pressable
+            key={segment}
+            onPress={() => {
+              if (!selected) onChange(index);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={locked ? `${segment}, Clarity Pro` : segment}
+            accessibilityState={{ selected }}
+            style={styles.segment}>
+            <View style={styles.segmentContent}>
+              {locked && (
+                <Lock
+                  size={LOCK_ICON_SIZE}
+                  color={selected ? colors.inverseLabel : colors.tertiary}
+                  strokeWidth={2}
+                />
+              )}
+              <ThemedText
+                variant="subhead"
+                numberOfLines={1}
+                style={labelSize != null ? { fontSize: labelSize } : undefined}
+                tone={selected ? 'inverse' : locked ? 'secondary' : 'primary'}>
+                {segment}
+              </ThemedText>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -112,8 +106,7 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     height: HEIGHT,
-    borderRadius: HEIGHT / 2,
-    borderCurve: 'continuous',
+    borderRadius: radius.full,
     padding: TRACK_PADDING,
   },
   thumb: {
@@ -121,16 +114,17 @@ const styles = StyleSheet.create({
     top: TRACK_PADDING,
     bottom: TRACK_PADDING,
     left: TRACK_PADDING,
-    borderRadius: (HEIGHT - TRACK_PADDING * 2) / 2,
-    borderCurve: 'continuous',
+    borderRadius: radius.full,
   },
   segment: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
+  segmentContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
 });
