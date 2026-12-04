@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Bump — Real life is happening</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@500;600;700&display=swap">
+<style>
+  :root { --canvas: #e9e9ec; --canvas-ink: #6e6e73; }
+  :root {
+    --taste-ground: #0c0e12;
+    --taste-surface: #161922;
+    --taste-ink: #ffffff;
+    --taste-ink-soft: rgba(255, 255, 255, 0.72);
+    --taste-line: rgba(255, 255, 255, 0.14);
+    --taste-cobalt: #0f38ff;
+    --taste-cyan: #24b6ff;
+    --taste-lime: #b4ff39;
+    --taste-magenta: #ff2b9e;
+    --taste-yellow: #ffe600;
+    --taste-display: 'Inter Tight', system-ui, sans-serif;
+    --taste-sans: 'Inter', system-ui, sans-serif;
+    --taste-radius: 22px;
+    --taste-ease: cubic-bezier(.22, 1.15, .36, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · BUMP — REAL LIFE IS HAPPENING
+Source:   https://apps.apple.com/us/app/bump-real-life-is-happening/id6471519217 · captured 2026-12-04 (source.png is the reference: not committed, remove it before sharing)
+Feels:    playful, loud, high-contrast social playground; electric cobalt & neon lime stickers over deep map charcoal
+Rules:    - Display type: heavy 800-900 condensed-feel sans at 48/44, tracking -0.04em, tight 0.92 leading
+          - Ground #0c0e12 map charcoal; primary cards #0f38ff→#24b6ff cobalt glass with 1.5px cyan rim
+          - Die-cut sticker border: 3px solid #ffffff + 0 8px 20px rgba(0,0,0,.45) on pins, pills, and avatars
+          - Accents: #b4ff39 lime, #ff2b9e magenta, #ffe600 yellow; tabular-nums on all ETAs and counts
+          - Playful tilt (-2deg to +3deg) on stickers; springy scale(0.95) press in 160ms
+Swaps:    Custom rounded/condensed display → Inter Tight 800/900 + Inter 500-700 (open-licence Google Fonts)
+Avoid:    muted grey cards, hairline minimalism, slow fades, flat unbordered avatars, corporate blue
+-->
+
+<template id="source" data-name="Source · Bump App Store product page" data-w="720">
+  <style>
+    :host { display: block; background: #0c0e12; padding: 16px; }
+    img { display: block; width: 100%; height: auto; border-radius: 12px; }
+    .cap { margin-top: 10px; font: 500 12px/16px var(--taste-sans); color: rgba(255,255,255,.6); }
+  </style>
+  <img src="source.png" alt="Bump App Store product page reference">
+  <div class="cap">App Store desktop capture (1440px, cropped 900px) — apps.apple.com/us/app/bump-real-life-is-happening/id6471519217</div>
+</template>
+
+<template id="palette" data-name="Palette · map charcoal, electric cobalt, neon lime, hot magenta, sticker white" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 112px; border-radius: 16px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 16px; margin-top: 20px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 5px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <span style="flex: 32; background: #0c0e12"></span>
+      <span style="flex: 24; background: #0f38ff"></span>
+      <span style="flex: 14; background: #24b6ff"></span>
+      <span style="flex: 12; background: #b4ff39"></span>
+      <span style="flex: 9; background: #ff2b9e"></span>
+      <span style="flex: 5; background: #ffe600"></span>
+      <span style="flex: 4; background: #ffffff"></span>
+    </div>
+    <div class="keys">
+      <div><i style="background:#0c0e12"></i><div class="hex">#0C0E12</div><div class="role">Map ground · dark canvas</div></div>
+      <div><i style="background:#0f38ff"></i><div class="hex">#0F38FF</div><div class="role">Electric cobalt · ETA cards</div></div>
+      <div><i style="background:#24b6ff"></i><div class="hex">#24B6FF</div><div class="role">Cyan glow · glass rims & tracks</div></div>
+      <div><i style="background:#b4ff39"></i><div class="hex">#B4FF39</div><div class="role">Acid lime · live routes & voice pills</div></div>
+      <div><i style="background:#ff2b9e"></i><div class="hex">#FF2B9E</div><div class="role">Hot magenta · 3D prism & alerts</div></div>
+      <div><i style="background:#ffe600"></i><div class="hex">#FFE600</div><div class="role">Sunny yellow · badges & icon</div></div>
+      <div><i style="background:#ffffff"></i><div class="hex">#FFFFFF</div><div class="role">Sticker white · 3px die-cut borders</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Inter Tight (display) + Inter (UI)" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 28px; display: grid; gap: 22px; }
+    .specimen { border: 1px solid var(--taste-line); border-radius: 16px; padding: 20px; background: var(--taste-surface); }
+    .aa { font: 900 56px/1 var(--taste-display); letter-spacing: -0.04em; color: var(--taste-lime); }
+    .alpha { margin-top: 10px; font: 700 14px/1.5 var(--taste-display); letter-spacing: -0.01em; color: var(--taste-ink-soft); }
+    .meta { margin-top: 8px; font-size: 12px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="specimen">
+      <div class="aa">Aa Bb</div>
+      <div class="alpha">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789</div>
+      <div class="meta">Inter Tight (800 / 900) — swap for custom rounded-condensed display; tight -0.04em tracking</div>
+    </div>
+    <div class="specimen">
+      <div class="aa" style="font-family: var(--taste-sans); font-weight: 700; color: #24b6ff;">12mins · 113ft</div>
+      <div class="alpha" style="font-family: var(--taste-sans); font-weight: 600;">Arriving now! · Squad · Map of your people and places</div>
+      <div class="meta">Inter (500 / 600 / 700, tabular-nums) — live ETAs, distances, and sticker captions</div>
+    </div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · shout display to tabular ETA" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); padding: 28px; }
+    .row { padding: 14px 0; border-bottom: 1px solid var(--taste-line); }
+    .row:last-child { border-bottom: 0; }
+    .tag { font: 600 11px/14px var(--taste-sans); color: var(--taste-cyan); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  </style>
+  <div class="row">
+    <div class="tag">Hero shout · 900 · 48/44 · -0.04em</div>
+    <div style="font: 900 48px/44px var(--taste-display); letter-spacing: -0.04em;">Meet up easily</div>
+  </div>
+  <div class="row">
+    <div class="tag">Sticker banner · 900 · 26/28 · -0.03em</div>
+    <div style="font: 900 26px/28px var(--taste-display); letter-spacing: -0.03em; color: var(--taste-lime);">SQUAD ROLL CALL!!</div>
+  </div>
+  <div class="row">
+    <div class="tag">Card headline · 800 · 20/24 · -0.02em</div>
+    <div style="font: 800 20px/24px var(--taste-sans); letter-spacing: -0.02em;">Arriving in 12mins</div>
+  </div>
+  <div class="row">
+    <div class="tag">Meta & distance · 600 · 13/18 · tabular-nums</div>
+    <div style="font: 600 13px/18px var(--taste-sans); color: var(--taste-ink-soft); font-variant-numeric: tabular-nums;">Maya is 113ft away · 87% battery</div>
+  </div>
+</template>
+
+<template id="signature" data-name="Signature · live cobalt ETA progress stack" data-w="540">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 28px; font-family: var(--taste-sans); }
+    .stack { display: grid; gap: 12px; }
+    .card {
+      position: relative;
+      padding: 14px 16px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #1b95ff 0%, #0f38ff 100%);
+      border: 1.5px solid rgba(114, 224, 255, 0.75);
+      box-shadow: 0 12px 28px rgba(15, 56, 255, 0.35);
+      color: #fff;
+      transition: transform 160ms var(--taste-ease);
+      cursor: pointer;
+    }
+    .card:hover { transform: translateY(-2px) scale(1.01); }
+    .card:active { transform: scale(0.97); }
+    .top { display: flex; align-items: center; justify-content: space-between; }
+    .eta { font: 800 18px/22px var(--taste-sans); letter-spacing: -0.02em; }
+    .eta b { color: var(--taste-lime); }
+    .dist { font: 600 12px/16px var(--taste-sans); color: rgba(255,255,255,.82); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 2.5px solid #fff;
+      background: linear-gradient(135deg, #ff2b9e, #ffe600);
+      box-shadow: 0 4px 10px rgba(0,0,0,.35);
+    }
+    .track {
+      position: relative; height: 8px; margin-top: 12px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      display: flex; align-items: center;
+    }
+    .fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #b4ff39, #24b6ff, #ffffff);
+      animation: pulse 2.8s ease-in-out infinite;
+    }
+    .dot {
+      position: absolute; right: 0; width: 16px; height: 16px; border-radius: 50%;
+      border: 3px solid #fff; background: #0f38ff;
+      box-shadow: 0 2px 6px rgba(0,0,0,.4);
+    }
+    @keyframes pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+    @media (prefers-reduced-motion: reduce) { .fill { animation: none; } }
+  </style>
+  <div class="stack">
+    <div class="card">
+      <div class="top">
+        <div>
+          <div class="eta">Arriving <b>now!</b></div>
+          <div class="dist">Elena is 113ft away</div>
+        </div>
+        <div class="avatar"></div>
+      </div>
+      <div class="track"><div class="fill" style="width: 96%"></div><div class="dot"></div></div>
+    </div>
+    <div class="card" style="background: linear-gradient(135deg, #1665ff 0%, #0a24b8 100%);">
+      <div class="top">
+        <div>
+          <div class="eta">Arriving in 12mins</div>
+          <div class="dist">Marcus is 2.7mi away</div>
+        </div>
+        <div class="avatar" style="background: linear-gradient(135deg, #24b6ff, #b4ff39);"></div>
+      </div>
+      <div class="track"><div class="fill" style="width: 58%"></div><div class="dot"></div></div>
+    </div>
+  </div>
+</template>
+
+<template id="stickers" data-name="Element · die-cut sticker badges & voice pill" data-w="540">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 28px; font-family: var(--taste-sans); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+    .sticker {
+      padding: 8px 16px;
+      border-radius: 14px;
+      background: var(--taste-lime);
+      color: #0c0e12;
+      font: 900 18px/20px var(--taste-display);
+      letter-spacing: -0.03em;
+      border: 3px solid #fff;
+      box-shadow: 0 8px 20px rgba(0,0,0,.45);
+      transform: rotate(-2.5deg);
+      cursor: pointer;
+      transition: transform 160ms var(--taste-ease);
+    }
+    .sticker:hover { transform: rotate(0deg) scale(1.05); }
+    .sticker:active { transform: scale(0.94); }
+    .voice {
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #d8ff4d;
+      color: #0c0e12;
+      font: 700 14px/16px var(--taste-sans);
+      border: 2px solid rgba(255,255,255,.85);
+      box-shadow: 0 6px 18px rgba(180,255,57,.3);
+      cursor: pointer;
+      transition: transform 160ms var(--taste-ease);
+    }
+    .voice:hover { transform: translateY(-2px); }
+    .voice:active { transform: scale(0.95); }
+    .pin {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px 5px 5px;
+      border-radius: 999px;
+      background: #1a1d26;
+      color: #fff;
+      border: 3px solid #fff;
+      font: 800 14px/16px var(--taste-sans);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 8px 18px rgba(0,0,0,.5);
+    }
+    .pin i {
+      display: block; width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg, #ff2b9e, #0f38ff);
+      border: 2px solid #fff;
+    }
+  </style>
+  <div class="row">
+    <button type="button" class="sticker">JUST BUMPED!</button>
+    <button type="button" class="voice">Message · 0:14</button>
+    <div class="pin"><i></i> 19</div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · Speak the Bible chapter bump card" data-w="540">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 28px; font-family: var(--taste-sans); }
+    .card {
+      padding: 18px;
+      border-radius: 26px;
+      background: linear-gradient(145deg, #1b95ff 0%, #0f38ff 100%);
+      border: 1.5px solid rgba(114, 224, 255, 0.75);
+      box-shadow: 0 14px 32px rgba(15, 56, 255, 0.35);
+      color: #fff;
+    }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .title { font: 900 28px/28px var(--taste-display); letter-spacing: -0.03em; }
+    .badge {
+      padding: 5px 11px; border-radius: 999px;
+      background: var(--taste-lime); color: #0c0e12;
+      font: 800 12px/14px var(--taste-sans);
+      border: 2px solid #fff;
+      transform: rotate(2deg);
+      font-variant-numeric: tabular-nums;
+    }
+    .sub { margin-top: 6px; font: 600 13px/18px var(--taste-sans); color: rgba(255,255,255,.84); font-variant-numeric: tabular-nums; }
+    .track { height: 10px; margin-top: 14px; border-radius: 999px; background: rgba(0,0,0,.28); overflow: hidden; }
+    .fill { width: 64%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #b4ff39, #ffe600, #fff); }
+    .cta {
+      margin-top: 14px; width: 100%; padding: 12px; border-radius: 999px; border: 0;
+      background: #fff; color: #0c0e12;
+      font: 800 15px/18px var(--taste-sans);
+      cursor: pointer;
+      transition: transform 160ms var(--taste-ease);
+    }
+    .cta:active { transform: scale(0.97); }
+  </style>
+  <div class="card">
+    <div class="head">
+      <div class="title">Genesis 2</div>
+      <div class="badge">~2 MIN LEFT</div>
+    </div>
+    <div class="sub">16 of 25 verses spoken · 142 wpm</div>
+    <div class="track"><div class="fill"></div></div>
+    <button type="button" class="cta">Keep Speaking</button>
+  </div>
+</template>
+</body>
+</html>
