@@ -1,3 +1,5 @@
+import { useEffect, useReducer } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -21,6 +23,60 @@ export type ScreenSafeInsets = {
   tabBarBottomInset: number;
 };
 
+type Orientation = 'portrait' | 'landscape';
+
+/** How long a flipped window may keep its remembered top inset before the live
+ * value is trusted anyway (the live inset can legitimately equal the old one). */
+const STALE_TOP_TIMEOUT_MS = 500;
+
+// Shared by every caller so all screens agree within a render pass.
+const topShared: {
+  orientation: Orientation | null;
+  stale: boolean;
+  rawTopAtFlip: number;
+  settled: Partial<Record<Orientation, number>>;
+} = { orientation: null, stale: false, rawTopAtFlip: 0, settled: {} };
+
+/**
+ * The top inset, bridged across a rotation.
+ *
+ * On rotate/unfold the window size reaches JS first and the safe-area insets
+ * arrive only when the OS rotation animation ends (measured on device with a
+ * 60fps screen recording: ~115ms of frames with the new window size and the old
+ * top inset). Headers padded by that stale value sit against the screen edge and
+ * then drop below the status bar in one jump. After an orientation flip we keep
+ * the last settled top inset for the new orientation until the live one changes.
+ * With nothing remembered yet (first rotation after launch) the live value is
+ * used, so behavior is unchanged there.
+ */
+function useBridgedTop(rawTop: number): number {
+  const { width, height } = useWindowDimensions();
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const orientation: Orientation = width > height ? 'landscape' : 'portrait';
+
+  if (topShared.orientation !== orientation) {
+    topShared.orientation = orientation;
+    topShared.stale = true;
+    topShared.rawTopAtFlip = rawTop;
+  } else if (topShared.stale && rawTop !== topShared.rawTopAtFlip) {
+    topShared.stale = false;
+  }
+  if (!topShared.stale) topShared.settled[orientation] = rawTop;
+
+  useEffect(() => {
+    if (!topShared.stale) return;
+    const id = setTimeout(() => {
+      topShared.stale = false;
+      topShared.settled[topShared.orientation ?? orientation] = rawTop;
+      bump();
+    }, STALE_TOP_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [orientation, rawTop]);
+
+  const remembered = topShared.settled[orientation];
+  return topShared.stale && remembered !== undefined ? remembered : rawTop;
+}
+
 /**
  * Full-bleed safe-area insets for Clarity screens.
  *
@@ -32,6 +88,7 @@ export type ScreenSafeInsets = {
 export function useScreenInsets(): ScreenSafeInsets {
   const raw = useSafeAreaInsets();
   const railEdge = useVerticalBarEdge();
+  const top = useBridgedTop(raw.top);
 
   const left =
     railEdge === 'leading' ? Math.max(raw.left, VERTICAL_RAIL_CLEARANCE) : raw.left;
@@ -43,7 +100,7 @@ export function useScreenInsets(): ScreenSafeInsets {
       : raw.bottom + spacing.xxxl;
 
   return {
-    top: raw.top,
+    top,
     bottom: raw.bottom,
     left,
     right,
