@@ -2,7 +2,7 @@ import { useProAccess } from '@/hooks/use-pro-access';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { usePaywall } from '@/hooks/use-paywall';
-import { BadgeCheck, BookMarked, ChevronRight, Clock, Flame, Mic, Star, TrendingUp } from 'lucide-react-native';
+import { Award, BadgeCheck, BookMarked, BookOpen, Gem, ChevronRight, Clock, Flame, Mic, Star, TrendingUp } from 'lucide-react-native';
 import { GlassContainer } from 'expo-glass-effect';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,6 +19,10 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { IntroReveal } from '@/components/splash';
 import { GlassSurface, SectionHeader, ThemedText } from '@/components/ui';
 import { buttons, radius, spacing } from '@/constants/theme';
+import { useTranslation } from '@/hooks/use-app-settings';
+import { useBadgeSummary } from '@/hooks/use-badges';
+import { useBibleRollup } from '@/hooks/use-bible-progress';
+import { useLexiconSummary } from '@/hooks/use-lexicon';
 import { useMarkInteractive } from '@/hooks/use-mark-interactive';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useSessionRecords, useWords } from '@/hooks/use-session-history';
@@ -37,7 +41,12 @@ import {
 } from '@/lib/stats';
 import { savedFeedbackEntries, subscribeFeedback, subscribePro } from '@/services/pro-access';
 
-const MODE_LABELS = { passage: 'Passage', drill: 'Drill', freestyle: 'Freestyle' } as const;
+const MODE_LABELS = {
+  passage: 'Passage',
+  drill: 'Drill',
+  freestyle: 'Freestyle',
+  scripture: 'Scripture',
+} as const;
 
 const RANGES = ['Week', 'Month', 'All time'] as const;
 /** Days each range scores over. All time is resolved from the first record. */
@@ -138,6 +147,9 @@ export default function AnalyticsScreen() {
     else void requirePro(() => setRange(value), 'analytics');
   };
   const records = useSessionRecords();
+  const lexicon = useLexiconSummary();
+  const badges = useBadgeSummary();
+  const rollup = useBibleRollup(useTranslation());
   const now = useNow();
 
   // All time spans from the first session to today; the other ranges are fixed.
@@ -368,6 +380,27 @@ export default function AnalyticsScreen() {
               label="Words mastered"
               value={mastered}
               unit={mastered === 1 ? 'word' : 'words'}
+            />
+          </View>
+          <View style={styles.counterRow}>
+            {/* All-time by nature, like "Words mastered": a lexicon entry is found
+                or it isn't, and a quiet week cannot take it back. No window delta. */}
+            <CounterCard icon={Gem} label="Lexicon" value={lexicon.found} unit="found" />
+            <CounterCard
+              icon={BookOpen}
+              label="Chapters"
+              value={rollup.overall.chaptersComplete}
+              unit="read"
+            />
+          </View>
+          <View style={styles.counterRow}>
+            {/* Full width because the meaningful part of a badge count is its
+                denominator: "14 of 81" is the point of a finite collection. */}
+            <CounterCard
+              icon={Award}
+              label="Badges"
+              value={badges.earned}
+              unit={`of ${badges.total} earned`}
             />
           </View>
         </GlassContainer>

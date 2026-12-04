@@ -53,7 +53,7 @@ for (const code of Object.keys(TRANSLATIONS) as TranslationCode[]) {
         if (!verses[i].text || verses[i].text.trim().length === 0) {
           console.warn(`Patching empty text in ${book.id}:${c}:${verses[i].verse} in ${code}`);
           verses[i].text = '[Omitted]';
-          db.run(`UPDATE ${code}_verses SET text = ? WHERE book_id = ? AND chapter = ? AND verse = ?`, '[Omitted]', book.id, c, verses[i].verse);
+          db.run(`UPDATE ${code}_verses SET text = ? WHERE book_id = ? AND chapter = ? AND verse = ?`, ['[Omitted]', book.id, c, verses[i].verse]);
         }
       }
 

@@ -242,7 +242,7 @@ export function ChapterCompleteSheet({
             value={versesRead}
             color={colors.foreground}
             fontSize={34}
-            fontFamily={fonts.heavy}
+            font={fonts.heavy}
             weight="heavy"
             duration={0.6}
           />

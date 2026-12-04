@@ -23,7 +23,6 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import type { ReactNode } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts } from '@/constants/fonts';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
@@ -358,7 +357,6 @@ export const Teleprompter = memo(function Teleprompter({
   bottomInset,
   paddingRightOverride,
 }: TeleprompterProps) {
-  const insets = useSafeAreaInsets();
   const flare = useSharedValue(0);
 
   useEffect(() => {

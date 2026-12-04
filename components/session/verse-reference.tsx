@@ -55,7 +55,7 @@ export function VerseReference({ code, book, chapter, verse, verseCount }: Verse
             value={verse}
             color={colors.accent}
             fontSize={20}
-            fontFamily={fonts.semibold}
+            font={fonts.semibold}
             weight="semibold"
             duration={0.35}
           />

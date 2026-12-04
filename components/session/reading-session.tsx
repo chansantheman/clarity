@@ -116,6 +116,8 @@ export function ReadingSession({
 
   const checkpoint = useSessionCheckpoint({
     status: session.status,
+    error: session.error,
+    retryToken,
     elapsedMs: session.elapsedMs,
     spokenWords: session.currentWordIndex,
     fillerCount: session.fillerCount,
@@ -129,22 +131,23 @@ export function ReadingSession({
     navigatedRef.current = false;
     terminalRef.current = false;
     sessionRef.current.restart();
-    checkpoint.begin();
-  }, [checkpoint, retryToken]);
+    // The checkpoint hook re-arms itself from `retryToken`.
+  }, [retryToken]);
 
   const finishSession = useCallback(
     async (endedReason: SessionEndedReason = 'stopped') => {
       if (navigatedRef.current) return;
       navigatedRef.current = true;
       terminalRef.current = true;
+      const attempt = checkpoint.attempt;
       try {
         const rawResult = await sessionRef.current.stop();
         const result = meta.mode === 'scripture' ? { ...rawResult, mode: 'scripture' as const } : rawResult;
-        const written = recordSession(result, { ...meta, endedReason });
+        const written = recordSession(result, { ...meta, attempt, endedReason });
         // A failed durable write must leave the checkpoint available for crash
         // recovery. Silence is a deliberate discard and can be cleared safely.
         if (written.ok || (written.ok === false && written.reason === 'no-speech')) checkpoint.end();
-        setResult(result, written.ok ? written.record.id : null);
+        setResult({ ...result, telemetryAttemptId: attempt.id }, written.ok ? written.record.id : null);
         onFinished?.(result, endedReason, written);
         if (navigateToResults) router.push('/session/results');
       } catch {
@@ -178,10 +181,11 @@ export function ReadingSession({
     terminalRef.current = true;
     if (shouldPersist) {
       const endedReason: SessionEndedReason = s.status === 'error' ? 'error' : 'abandoned';
+      const attempt = checkpoint.attempt;
       void s
         .stop()
         .then((result) => {
-          const written = recordSession(result, { ...meta, endedReason });
+          const written = recordSession(result, { ...meta, attempt, endedReason });
           if (written.ok || (written.ok === false && written.reason === 'no-speech')) checkpoint.end();
         })
         .catch(() => {});
@@ -219,9 +223,10 @@ export function ReadingSession({
     }
     navigatedRef.current = true;
     terminalRef.current = true;
+    const attempt = checkpoint.attempt;
     void s
       .stop()
-      .then((result) => recordSession(result, { ...meta, endedReason: 'abandoned' }))
+      .then((result) => recordSession(result, { ...meta, attempt, endedReason: 'abandoned' }))
       .catch(() => {})
       .finally(() => {
         navigatedRef.current = false;
