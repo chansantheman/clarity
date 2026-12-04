@@ -148,6 +148,14 @@ iPhone Duo: the vertical rail comes from upstream's `modules/vertical-bar` and
 `hooks/use-screen-insets.ts`. `hooks/use-pane-layout.ts` is a thin adapter over `useScreenInsets`
 for the Bible screens; there is no DuoFold module.
 
+Rotate/fold/unfold: the window size reaches JS ~115ms before the new safe-area insets (60fps screen
+recording on device), so layout built from raw `useSafeAreaInsets()` renders the old pose and then
+snaps. Read insets through `hooks/use-bridged-insets.ts` (or `useScreenInsets`, which uses it): it
+holds the insets last settled at the exact window size until the live ones change, all four edges
+together, and `use-vertical-bar.ts` derives the rail edge from the same set. Do not read raw insets
+for header, rail, or bottom-chrome layout. A modal with its own `SafeAreaProvider` is the exception.
+Judge rotation smoothness off low-power mode; it adds lag that is not the app's.
+
 # Typography
 
 iOS text uses the system-provided SF Pro Rounded through React Native’s `ui-rounded` family. Keep Apple font files out of the iOS bundle. The web font map loads the marketing WOFF2 assets at runtime. Android uses Google Sans Flex Rounded, linked by the `expo-font` plugin in `app.json` as the XML font family `GoogleSansFlexRounded`. Its nine weights in `assets/fonts/android/` are static instances of Google Sans Flex with the ROND axis pinned to 100. Regenerate them with fontTools `varLib.instancer` if one changes.
