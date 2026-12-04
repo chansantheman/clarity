@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SideInsetFrame } from '@/components/side-inset-frame';
 import { useIntroRevealStyle } from '@/components/splash';
 import { useTheme } from '@/hooks/use-theme';
 import { useVerticalBarEdge } from '@/hooks/use-vertical-bar';
@@ -48,7 +49,10 @@ export default function TabsLayout() {
   return (
     <TabBarMinimizeProvider>
       <Tabs>
-        <TabSlot style={{ height: '100%' }} renderFn={renderFadingTabScreen} />
+        {/* Content slot only: the rail capsule lives in the side inset. */}
+        <SideInsetFrame>
+          <TabSlot style={{ height: '100%' }} renderFn={renderFadingTabScreen} />
+        </SideInsetFrame>
         <StatusBarBlur />
         {/* TabList must stay a direct child of Tabs (the trigger parser skips
             wrapper components), so the intro entrance is passed in as a style:
