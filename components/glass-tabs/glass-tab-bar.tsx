@@ -472,7 +472,11 @@ export function GlassTabBar({
           {
             position: 'absolute',
             bottom: railBottomOffset,
-            ...(railEdge === 'leading' ? { left: edgeOffset } : { right: edgeOffset }),
+            // The tab navigator sits inside the root SafeAreaView's side
+            // padding, so the window edge is `railInset` outside our frame.
+            ...(railEdge === 'leading'
+              ? { left: edgeOffset - railInset }
+              : { right: edgeOffset - railInset }),
           },
           entranceStyle,
         ]}>
@@ -505,8 +509,6 @@ export function GlassTabBar({
         style={{
           alignItems: 'center',
           marginBottom: bottomOffset,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
         }}>
         {pillSurface}
       </View>
