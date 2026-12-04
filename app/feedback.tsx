@@ -47,6 +47,7 @@ const FILTERS = ['All', 'Coaching', 'Pronunciation'] as const;
 
 const MODE_LABELS: Record<AssessmentData['mode'], string> = {
   passage: 'Passage',
+  scripture: 'Scripture',
   drill: 'Drill',
   freestyle: 'Freestyle',
 };

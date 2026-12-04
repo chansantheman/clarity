@@ -1,7 +1,7 @@
 import { z } from 'zod';
 const score = z.number().finite().min(0).max(100);
 export const assessmentInput = z.object({
-  mode: z.enum(['passage', 'drill', 'freestyle']), durationMs: z.number().positive(),
+  mode: z.enum(['passage', 'drill', 'freestyle', 'scripture']), durationMs: z.number().positive(),
   accuracy: score, fluency: score, completeness: score, intonation: score,
   paceWpm: z.number().min(0).max(500), targetWpm: z.number().positive().max(500),
   fillerCount: z.number().int().nonnegative(), spokenWords: z.number().int().nonnegative(),

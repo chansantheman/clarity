@@ -14,6 +14,7 @@ import { getRecords, getWordStats, subscribe } from '@/services/session-history'
 import type { SessionRecord, SkillProfile, WordStat } from '@/types/history';
 
 import { useDailyGoal } from './use-app-settings';
+import { useSettings } from './use-settings';
 import { useNow } from './use-now';
 
 /** All persisted session records, oldest first; re-renders on every save. */

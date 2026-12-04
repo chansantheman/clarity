@@ -1,4 +1,4 @@
-import { AudioLines, ChartColumn, House } from 'lucide-react-native';
+import { AudioLines, BookOpen, ChartColumn, House } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ const ITEMS: (GlassTabItem & { href: string })[] = [
   { name: 'index', href: '/', label: 'Home', icon: House },
   { name: 'practice', href: '/practice', label: 'Practice', icon: AudioLines },
   { name: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn },
+  { name: 'bible', href: '/bible', label: 'Bible', icon: BookOpen },
 ];
 
 /** Progressive blur over the top status bar when the status bar sits at the

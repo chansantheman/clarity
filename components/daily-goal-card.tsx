@@ -45,6 +45,9 @@ const PERCENT_SIZE = 38;
 const SWEEP_DURATION = 900;
 
 export type DailyGoalCardProps = {
+  /** The denominator, spelled out — "20 min", "3 chapters". Shown instead of
+   * the generic caption when given. */
+  goalLabel?: string;
   /** Goal completion, 0–100. */
   percent: number;
   onStartPractice: () => void;
@@ -91,7 +94,7 @@ function Tick({
   );
 }
 
-export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) {
+export function DailyGoalCard({ percent, goalLabel, onStartPractice }: DailyGoalCardProps) {
   const { colors } = useTheme();
 
   const clamped = Math.max(0, Math.min(percent, 100));
@@ -124,7 +127,7 @@ export function DailyGoalCard({ percent, onStartPractice }: DailyGoalCardProps) 
         </Svg>
         <View style={styles.gaugeCenter} pointerEvents="none">
           <ThemedText variant="subhead" weight="medium" tone="secondary">
-            Daily Goal
+            {goalLabel ? `${goalLabel} today` : 'Daily Goal'}
           </ThemedText>
           <AnimatedRoundedNumber
             text={`${clamped}%`}

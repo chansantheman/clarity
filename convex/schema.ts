@@ -43,7 +43,7 @@ export const sessionFields = {
   seq: v.number(),
   completedAt: v.number(),
   tzOffsetMinutes: v.number(),
-  mode: v.union(v.literal('passage'), v.literal('drill'), v.literal('freestyle')),
+  mode: v.union(v.literal('passage'), v.literal('drill'), v.literal('freestyle'), v.literal('scripture')),
   endedReason: v.union(
     v.literal('completed'),
     v.literal('stopped'),

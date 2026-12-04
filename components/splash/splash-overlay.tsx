@@ -2,12 +2,13 @@ import LottieView from 'lottie-react-native';
 import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+
+import { EASE_SOFT, REDUCE } from '@/constants/motion';
 
 const LIGHT = require('@/assets/lottie/splash/light.json');
 const DARK = require('@/assets/lottie/splash/dark.json');
@@ -68,7 +69,7 @@ export function SplashOverlay({ onReveal, onDone, hold = false }: SplashOverlayP
     onRevealRef.current();
     opacity.value = withTiming(
       0,
-      { duration: FADE_MS, easing: Easing.out(Easing.quad) },
+      { duration: FADE_MS, easing: EASE_SOFT, reduceMotion: REDUCE },
       (done) => {
         if (done) scheduleOnRN(handleFadeDone);
       },

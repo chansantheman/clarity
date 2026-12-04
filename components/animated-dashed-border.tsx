@@ -10,13 +10,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
-  Easing,
   useAnimatedProps,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
+
+import { LINEAR, REDUCE } from '@/constants/motion';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -26,6 +27,10 @@ type Props = {
   gapLength?: number;
   /** Loop duration in ms. Lower = faster dash travel. */
   animationSpeed?: number;
+  /** False draws the dashes without marching them. Required anywhere many of
+   * these render at once — each animated instance is an infinite UI-thread
+   * loop. */
+  animated?: boolean;
   borderRadius?: number;
   /** Required: this primitive has no view on what the app's border color is. */
   strokeColor: string;
@@ -39,6 +44,7 @@ export function AnimatedDashedBorder({
   dashLength = 6,
   gapLength = 6,
   animationSpeed = 1500,
+  animated = true,
   borderRadius = 26,
   strokeColor,
   direction = 'clockwise',
@@ -69,13 +75,29 @@ export function AnimatedDashedBorder({
 
   useMemo(() => {
     if (!cycle) return;
+    // A static border still draws the dashes; it just does not march them. The
+    // Lexicon grid renders hundreds of these, and hundreds of infinite UI-thread
+    // loops is not a border, it is a heater.
+    if (!animated) {
+      phase.set(0);
+      return;
+    }
     // Clockwise travel reads as a negative offset shift on this path.
     const target = direction === 'clockwise' ? -cycle : cycle;
     phase.set(0);
+    // An infinite marching loop is exactly the kind of ambient motion Reduce
+    // Motion exists to stop, so the flag goes on BOTH the inner timing and the
+    // repeat wrapper — the wrapper is what would otherwise keep restarting it.
     phase.set(
-      withRepeat(withTiming(target, { duration: animationSpeed, easing: Easing.linear }), -1, false)
+      withRepeat(
+        withTiming(target, { duration: animationSpeed, easing: LINEAR, reduceMotion: REDUCE }),
+        -1,
+        false,
+        undefined,
+        REDUCE,
+      ),
     );
-  }, [cycle, animationSpeed, direction, phase]);
+  }, [animated, cycle, animationSpeed, direction, phase]);
 
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: phase.get(),

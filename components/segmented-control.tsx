@@ -22,6 +22,9 @@ export type SegmentedControlProps = {
   onChange: (index: number) => void;
   /** Segment indices gated behind Clarity Pro; displays a subtle lock glyph. */
   lockedIndices?: readonly number[];
+  /** Drops the label from the default size for crowded variants. Four segments
+   * overflow on a 375pt device. */
+  labelSize?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -33,6 +36,7 @@ export function SegmentedControl({
   selectedIndex,
   onChange,
   lockedIndices,
+  labelSize,
   style,
 }: SegmentedControlProps) {
   const { colors } = useTheme();
@@ -83,7 +87,11 @@ export function SegmentedControl({
                   strokeWidth={2}
                 />
               )}
-              <ThemedText variant="subhead" tone={selected ? 'inverse' : locked ? 'secondary' : 'primary'}>
+              <ThemedText
+                variant="subhead"
+                numberOfLines={1}
+                style={labelSize != null ? { fontSize: labelSize } : undefined}
+                tone={selected ? 'inverse' : locked ? 'secondary' : 'primary'}>
                 {segment}
               </ThemedText>
             </View>

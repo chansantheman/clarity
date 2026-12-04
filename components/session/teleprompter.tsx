@@ -16,20 +16,23 @@ import {
 } from 'react-native';
 import Animated, {
   interpolateColor,
-  type SharedValue,
   useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fonts } from '@/constants/theme';
+import { fonts } from '@/constants/fonts';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
+import { EASE, REDUCE } from '@/constants/motion';
 import { sentenceAt, type TokenizedPassage } from '@/lib/passage-text';
 
 const LINE_HEIGHT_FACTOR = 1.32;
 
-/** Reading-text edge padding. Wider than the app's `spacing.lg` screen padding:
- * a full-width line of 34pt text is hard to track back to the next line.
- * Not read from the token scale because a local `spacing` (derived from the
- * user's chosen text size) shadows it in this file. */
+/** Reading-text edge padding, wider than the app's screen padding so a full-width line of large text is easy to track. */
 const CONTENT_PADDING = 24;
 /** The active line is auto-scrolled to sit at this fraction of the viewport. */
 const SCROLL_ANCHOR = 0.42;
@@ -40,6 +43,27 @@ export type TeleprompterColors = {
   accent: string;
   accentFaded: string;
 };
+
+/**
+ * A word that is not merely spoken but *worth something* — a Rare or Singular
+ * lexicon entry.
+ *
+ * The reward lands on the TEXT rather than beside it. A chip in the corner
+ * announces a find; the word going gold in the middle of the verse you are
+ * reading makes the verse itself the thing that changed, which is what
+ * `docs/plan/06-design-philosophy.md` §4 means by "the text is the interface".
+ *
+ * **The colour arrives only AFTER the word is spoken.** While a word is the
+ * live one it is the same blue it has always been — the reading experience is
+ * untouched, and the gold is unambiguously a reward for having said it rather
+ * than a hint that something is coming.
+ */
+export type WordAccent = { color: string; hot: string };
+
+/** Ignition, then settle. Short enough to land while the word is still under
+ * the reader's eye. */
+const FLARE_IN_MS = 160;
+const FLARE_OUT_MS = 520;
 
 /**
  * The current word stays as one native text node. Reanimated blends its color
@@ -68,6 +92,129 @@ function LiveWord({
   return (
     <Animated.Text style={animatedStyle}>{word}</Animated.Text>
   );
+}
+
+/**
+ * An already-spoken accented word, with an optional flare.
+ *
+ * The flare is a COLOR bloom, not a scale bounce, and that is a platform
+ * constraint rather than a preference: a nested `<Text>` inside a paragraph is
+ * an attributed-string fragment with no view of its own, so it cannot be
+ * transformed. Colour is the one property that animates here — which is
+ * already how `LiveWord` works — so the word ignites toward the page's
+ * foreground and settles back into its rarity colour. The scale bounce lives on
+ * the discovery chip, where there is a real view to scale.
+ */
+function AccentedWord({
+  word,
+  accent,
+  from,
+  flare,
+}: {
+  word: string;
+  accent: WordAccent;
+  /** The colour the word already was — the ordinary spoken blue. */
+  from: string;
+  flare: SharedValue<number> | null;
+}) {
+  if (!flare) return <Text style={{ color: accent.color }}>{word}</Text>;
+  return <FlaringWord word={word} accent={accent} from={from} flare={flare} />;
+}
+
+/**
+ * The word igniting.
+ *
+ * It travels blue → hot → gold and STAYS gold, so the animation is the moment
+ * of earning it rather than a decoration that resets. Colour, not scale: a
+ * nested `<Text>` inside a paragraph is an attributed-string fragment with no
+ * view of its own and cannot be transformed. The scale bounce lives on the
+ * discovery chip, where there is a real view.
+ */
+function FlaringWord({
+  word,
+  accent,
+  from,
+  flare,
+}: {
+  word: string;
+  accent: WordAccent;
+  from: string;
+  flare: SharedValue<number>;
+}) {
+  const style = useAnimatedStyle(() => ({
+    color: interpolateColor(flare.value, [0, 1, 2], [from, accent.hot, accent.color]),
+  }));
+  return <Animated.Text style={style}>{word}</Animated.Text>;
+}
+
+/**
+ * Renders a word range, splitting it ONLY where an accent falls.
+ *
+ * The fast path matters: with no accents in range this emits the same single
+ * joined string the teleprompter has always emitted, so every practice passage
+ * and every chapter without a rare word costs exactly what it did before. When
+ * accents are present the range becomes at most `2k+1` spans for `k` accented
+ * words — runs of plain text stay whole rather than becoming one span per word.
+ */
+function renderRange(
+  words: string[],
+  start: number,
+  end: number,
+  baseColor: string,
+  accents: ReadonlyMap<number, WordAccent> | undefined,
+  flareIndex: number | null,
+  flare: SharedValue<number>,
+  trailingSpace: boolean,
+): ReactNode {
+  if (end <= start) return null;
+
+  let accented = false;
+  if (accents) {
+    for (let i = start; i < end; i += 1) {
+      if (accents.has(i)) {
+        accented = true;
+        break;
+      }
+    }
+  }
+
+  const tail = trailingSpace ? ' ' : '';
+
+  if (!accented) {
+    return <Text style={{ color: baseColor }}>{words.slice(start, end).join(' ') + tail}</Text>;
+  }
+
+  const nodes: ReactNode[] = [];
+  let cursor = start;
+  for (let i = start; i < end; i += 1) {
+    const accent = accents!.get(i);
+    if (!accent) continue;
+    if (i > cursor) {
+      nodes.push(
+        <Text key={`p${cursor}`} style={{ color: baseColor }}>
+          {words.slice(cursor, i).join(' ') + ' '}
+        </Text>,
+      );
+    }
+    nodes.push(
+      <AccentedWord
+        key={`a${i}`}
+        word={words[i] + (i + 1 < end ? ' ' : tail)}
+        accent={accent}
+        from={baseColor}
+        flare={flareIndex === i ? flare : null}
+      />,
+    );
+    cursor = i + 1;
+  }
+  if (cursor < end) {
+    nodes.push(
+      <Text key={`p${cursor}`} style={{ color: baseColor }}>
+        {words.slice(cursor, end).join(' ') + tail}
+      </Text>,
+    );
+  }
+  return nodes;
 }
 
 type StaticParagraphProps = {
@@ -109,6 +256,9 @@ type ActiveParagraphProps = {
   sentenceEnd: number;
   colors: TeleprompterColors;
   wordProgress: SharedValue<number>;
+  accents?: ReadonlyMap<number, WordAccent>;
+  flareIndex: number | null;
+  flare: SharedValue<number>;
   fontSize: number;
   lineHeight: number;
   spacing: number;
@@ -127,6 +277,9 @@ const ActiveParagraph = memo(function ActiveParagraph({
   sentenceEnd,
   colors,
   wordProgress,
+  accents,
+  flareIndex,
+  flare,
   fontSize,
   lineHeight,
   spacing,
@@ -139,12 +292,16 @@ const ActiveParagraph = memo(function ActiveParagraph({
   const spokenEnd = Math.min(currentWordIndex, p.end);
   const hasCurrent = currentWordIndex >= sentenceStart && currentWordIndex < Math.min(sentenceEnd, p.end);
 
-  const completedText = sentenceStart > p.start ? words.slice(p.start, sentenceStart).join(' ') : '';
-  const spokenText =
-    spokenEnd > sentenceStart ? words.slice(sentenceStart, Math.min(spokenEnd, sentenceEnd)).join(' ') : '';
   const currentWord = hasCurrent ? words[currentWordIndex] : null;
   const restStart = hasCurrent ? currentWordIndex + 1 : Math.max(spokenEnd, sentenceStart);
-  const restText = restStart < p.end ? words.slice(restStart, p.end).join(' ') : '';
+  const spokenEndClamped = Math.min(spokenEnd, sentenceEnd);
+
+  // Accents apply to what has been READ, never to what is coming. A page
+  // speckled with gold ahead of you telegraphs the finds and competes with the
+  // text; the colour arriving as you reach the word is the whole effect.
+  const completed = renderRange(words, p.start, sentenceStart, colors.dimmed, accents, flareIndex, flare, true);
+  const spoken = renderRange(words, sentenceStart, spokenEndClamped, colors.accent, accents, flareIndex, flare, true);
+  const rest = restStart < p.end ? words.slice(restStart, p.end).join(' ') : '';
 
   return (
     <Text
@@ -154,9 +311,11 @@ const ActiveParagraph = memo(function ActiveParagraph({
         styles.paragraph,
         { color: colors.foreground, fontSize, lineHeight, marginBottom: spacing },
       ]}>
-      {completedText !== '' ? <Text style={{ color: colors.dimmed }}>{completedText + ' '}</Text> : null}
-      {spokenText !== '' ? <Text style={{ color: colors.accent }}>{spokenText + ' '}</Text> : null}
+      {completed}
+      {spoken}
       {currentWord != null ? (
+        // The live word is untouched. Whatever it is worth, while you are
+        // saying it, it is just the word you are saying.
         <LiveWord
           word={currentWord}
           accent={colors.accent}
@@ -164,7 +323,7 @@ const ActiveParagraph = memo(function ActiveParagraph({
           progress={wordProgress}
         />
       ) : null}
-      {restText !== '' ? (currentWord != null ? ' ' + restText : restText) : null}
+      {rest !== '' ? (currentWord != null ? ' ' + rest : rest) : null}
     </Text>
   );
 });
@@ -175,10 +334,16 @@ export type TeleprompterProps = {
   fontSize: number;
   colors: TeleprompterColors;
   wordProgress: SharedValue<number>;
+  /** Word index → colour, for words worth marking. Absent on practice passages. */
+  accents?: ReadonlyMap<number, WordAccent>;
+  /** The word that was just banked; it ignites once and settles. */
+  flareIndex?: number | null;
   /** Content padding above the first paragraph (below the header/fade). */
   topInset: number;
   /** Content padding below the last paragraph (so it can reach the anchor). */
   bottomInset: number;
+  /** Override trailing padding when embedded in a two-pane left column. */
+  paddingRightOverride?: number;
 };
 
 export const Teleprompter = memo(function Teleprompter({
@@ -187,9 +352,24 @@ export const Teleprompter = memo(function Teleprompter({
   fontSize,
   colors,
   wordProgress,
+  accents,
+  flareIndex = null,
   topInset,
   bottomInset,
+  paddingRightOverride,
 }: TeleprompterProps) {
+  const insets = useSafeAreaInsets();
+  const flare = useSharedValue(0);
+
+  useEffect(() => {
+    if (flareIndex == null) return;
+    // 0 = the blue it already was · 1 = hot · 2 = the gold it settles into.
+    flare.value = 0;
+    flare.value = withSequence(
+      withTiming(1, { duration: FLARE_IN_MS, easing: EASE, reduceMotion: REDUCE }),
+      withTiming(2, { duration: FLARE_OUT_MS, easing: EASE, reduceMotion: REDUCE }),
+    );
+  }, [flare, flareIndex]);
   const insets = useScreenInsets();
   const scrollRef = useRef<ScrollView>(null);
   const viewportRef = useRef(0);
@@ -288,8 +468,8 @@ export const Teleprompter = memo(function Teleprompter({
       contentContainerStyle={{
         paddingTop: topInset,
         paddingBottom: bottomInset,
-        paddingLeft: insets.left + CONTENT_PADDING,
-        paddingRight: insets.right + CONTENT_PADDING,
+        paddingLeft: insets.left + 24,
+        paddingRight: paddingRightOverride ?? insets.right + 24,
       }}>
       {tokenized.paragraphs.map((p, i) =>
         i === activeParagraphIndex ? (
@@ -302,6 +482,9 @@ export const Teleprompter = memo(function Teleprompter({
             sentenceEnd={sentence.end}
             colors={colors}
             wordProgress={wordProgress}
+            accents={accents}
+            flareIndex={flareIndex}
+            flare={flare}
             fontSize={fontSize}
             lineHeight={lineHeight}
             spacing={spacing}
