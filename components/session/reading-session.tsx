@@ -6,7 +6,6 @@ import { BackHandler, StyleSheet, useColorScheme, View } from 'react-native';
 import { usePaneLayout } from '@/hooks/use-pane-layout';
 import type { ReactNode } from 'react';
 
-import { AudioOrbControls } from '@/components/session/audio-orb-controls';
 import { SessionTopBar } from '@/components/session/session-top-bar';
 import { Teleprompter, type TeleprompterColors, type WordAccent } from '@/components/session/teleprompter';
 import { palette } from '@/constants/colors';
@@ -73,7 +72,7 @@ export function ReadingSession({
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = sessionColors[scheme];
   const screenPalette = palette[scheme];
-  const { insets, windowHeight, isWide, firstPaneWidth } = usePaneLayout();
+  const { insets, windowHeight } = usePaneLayout();
   const { setResult, retryToken } = useSessionContext();
   const { teleprompterSizeIndex: defaultSizeIndex } = useAppSettings();
 
@@ -259,41 +258,6 @@ export function ReadingSession({
     onErrorDismiss: handleDismiss,
     onContinue: onContinue ?? (() => router.push('/session/results')),
   }), [handlePauseToggle, handleRestart, handleStop, handleDismiss, onContinue]);
-
-  if (isWide) {
-    const wordTotal = tokenized.words.length;
-    const progress = wordTotal > 0 ? session.currentWordIndex / wordTotal : 0;
-    return (
-      <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>
-        <View style={styles.wideReaderWrap}>
-          <View style={styles.wideReaderColumn}>
-            <Teleprompter
-              tokenized={tokenized}
-              currentWordIndex={session.currentWordIndex}
-              wordProgress={session.currentWordFraction}
-              fontSize={fontSize}
-              colors={teleColors}
-              accents={wordAccents}
-              flareIndex={flareIndex}
-              topInset={contentTop}
-              bottomInset={80}
-            />
-          </View>
-        </View>
-
-        <SessionTopBar onDismiss={handleDismiss} onTextSize={handleTextSize}>
-          {renderTopBarChild(session)}
-        </SessionTopBar>
-
-        <AudioOrbControls
-          meterLevel={session.meterLevel}
-          status={session.status}
-          progress={progress}>
-          {renderControls(session, { ...handlers, docked: true })}
-        </AudioOrbControls>
-      </View>
-    );
-  }
 
   return (
     <View style={[styles.screen, { backgroundColor: screenPalette.background }]}>

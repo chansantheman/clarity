@@ -2,7 +2,6 @@ import { useWindowDimensions } from 'react-native';
 
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 
-export const WIDE_BREAKPOINT = 820;
 export const DEFAULT_CONTENT_PADDING = 20;
 
 /**
@@ -17,7 +16,10 @@ export function usePaneLayout(gutter = DEFAULT_CONTENT_PADDING) {
   const insets = { top: s.top, bottom: s.bottom, left: s.left, right: s.right };
 
   const safeWidth = Math.max(0, windowWidth - insets.left - insets.right);
-  const isWide = windowWidth >= WIDE_BREAKPOINT;
+  // Always single-column. A two-pane layout that appears when the window crosses
+  // a width threshold swaps the whole tree while rotating or unfolding, which
+  // reads as jank, and upstream does not have one.
+  const isWide = false;
   const singleColumnStyle =
     !isWide && safeWidth > 580 ? ({ width: '100%', maxWidth: 560, alignSelf: 'center' } as const) : undefined;
   const firstPaneWidth = Math.max(0, Math.floor(windowWidth / 2) - insets.left);
